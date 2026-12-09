@@ -1,0 +1,17 @@
+services:
+  docs:
+    image: ghcr.io/shainecheng/industrial-docs-platform-builder:latest
+    build: .
+    volumes:
+      - .:/workspace
+    entrypoint: ["bash", "build-system/scripts/build.sh"]
+    command: ["all"]
+
+  preview:
+    image: ghcr.io/shainecheng/industrial-docs-platform-builder:latest
+    build: .
+    volumes:
+      - .:/workspace
+    ports:
+      - "8765:8765"
+    command: ["python3", "-m", "http.server", "8765", "--directory", "dist/web"]
