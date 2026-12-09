@@ -55,6 +55,10 @@ detect_fonts() {
     FONTS_DIR="/System/Library/Fonts/Supplemental"
     CJK_NORMAL="Arial Unicode.ttf"
     CJK_BOLD="Arial Unicode.ttf"
+  elif [[ -f "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc" ]]; then
+    FONTS_DIR="/usr/share/fonts/truetype/wqy"
+    CJK_NORMAL="wqy-zenhei.ttc"
+    CJK_BOLD="wqy-zenhei.ttc"
   elif [[ -d "/usr/share/fonts/truetype/noto" ]]; then
     FONTS_DIR="/usr/share/fonts/truetype/noto"
     CJK_NORMAL="NotoSansSC-Regular.ttf"

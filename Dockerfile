@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       pandoc \
       librsvg2-bin \
       python3 \
-      fonts-noto-cjk \
+      fonts-wqy-zenhei \
       ca-certificates \
       curl \
     && rm -rf /var/lib/apt/lists/*
