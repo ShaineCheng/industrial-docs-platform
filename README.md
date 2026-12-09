@@ -35,7 +35,27 @@
 
 ## 快速开始
 
-### 方式 A：macOS 本地安装工具链
+### 方式 A：Windows 一键运行（无需单独安装 Node / Ruby / Pandoc / Python / 字体）
+
+只需安装 [Docker Desktop for Windows](https://www.docker.com/products/docker-desktop/)，拉取仓库后直接执行根目录脚本（首次自动拉取预构建好的工具链镜像）：
+
+```powershell
+# PowerShell（或直接双击 build.bat）
+.\build.ps1                # 一键构建全部产品线的 Web + PDF + DOCX
+.\build.ps1 pdf fscut9300  # 仅构建指定产品线 PDF
+.\build.ps1 docx           # 仅构建全部产品线 DOCX
+.\build.ps1 preview        # 启动本地网页预览（http://localhost:8765）
+```
+
+> **如果公司电脑无法安装 Docker（纯零安装方案）**：
+> - 直接在 GitHub 仓库页面点击 **Code → Codespaces → Create codespace on main**，在浏览器 VS Code 中直接写文档、预览和执行 `npm run build:all`；
+> - 或者本地仅安装 VS Code + `AsciiDoc` 插件编写 `.adoc`，推送 Git 后由 GitHub Actions 自动产出网页、PDF 和 DOCX。
+
+### 方式 B：VS Code Dev Containers（Windows / macOS 通用）
+
+安装了 Docker Desktop 与 VS Code 的 **Dev Containers** 插件后，打开本目录并在右下角点击 **Reopen in Container**，即可在统一容器内写作与一键构建。
+
+### 方式 C：macOS 本地原生安装工具链
 
 ```bash
 # 1. 安装 Node 依赖（Antora + Pagefind 中文搜索）

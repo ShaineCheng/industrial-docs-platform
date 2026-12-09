@@ -30,14 +30,28 @@ list_products() {
 
 build_web() {
   echo "==> [Web] 构建多产品线文档中心（Antora + Pagefind）..."
-  if [[ ! -d "${ROOT_DIR}/node_modules/@antora" ]]; then
-    echo "错误：请先在项目根目录执行 npm install 安装 Antora 与 Pagefind。" >&2
+  local antora_cmd=()
+  if [[ -x "${ROOT_DIR}/node_modules/.bin/antora" ]]; then
+    antora_cmd=("${ROOT_DIR}/node_modules/.bin/antora")
+  elif command -v antora >/dev/null 2>&1; then
+    antora_cmd=(antora)
+  else
+    echo "错误：未找到 antora，请在本地执行 npm install 或使用 Docker / build.bat 构建。" >&2
     exit 1
   fi
-  (cd "${ROOT_DIR}" && npx antora build-system/antora-playbook.yml)
-  if command -v npx >/dev/null 2>&1; then
+
+  (cd "${ROOT_DIR}" && "${antora_cmd[@]}" build-system/antora-playbook.yml)
+
+  local pagefind_cmd=()
+  if [[ -x "${ROOT_DIR}/node_modules/.bin/pagefind" ]]; then
+    pagefind_cmd=("${ROOT_DIR}/node_modules/.bin/pagefind")
+  elif command -v pagefind >/dev/null 2>&1; then
+    pagefind_cmd=(pagefind)
+  fi
+
+  if [[ ${#pagefind_cmd[@]} -gt 0 ]]; then
     echo "==> [Web] 生成中文离线全文索引（Pagefind）..."
-    (cd "${ROOT_DIR}" && npx pagefind --site dist/web --force-language zh)
+    (cd "${ROOT_DIR}" && "${pagefind_cmd[@]}" --site dist/web --force-language zh)
   fi
   echo "✔ Web 构建完成：${DIST_DIR}/web/index.html"
 }

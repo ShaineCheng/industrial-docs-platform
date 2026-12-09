@@ -1,0 +1,28 @@
+{
+  "name": "Industrial AsciiDoc Docs Platform",
+  "build": {
+    "dockerfile": "../Dockerfile",
+    "context": ".."
+  },
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "forwardPorts": [8765],
+  "portsAttributes": {
+    "8765": {
+      "label": "Docs Web Preview",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "asciidoctor.asciidoctor-vscode",
+        "redhat.vscode-yaml"
+      ],
+      "settings": {
+        "files.eol": "\n",
+        "asciidoc.preview.useEditorStyle": false
+      }
+    }
+  }
+}
