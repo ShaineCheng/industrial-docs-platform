@@ -1,30 +1,77 @@
--- Pandoc Lua Filter：将 DocBook 5 警示块规范化为中文工业手册 Word 样式
--- 映射关系：note -> 说明 | caution -> 注意 | warning -> 警告 | important -> 危险
+-- Pandoc Lua Filter（DOCX 专用）
+-- 1. 将 DocBook 四级警示块映射为带独立 Word custom-style 的区块（说明/注意/警告/危险）
+-- 2. 自动为正文章节添加工业手册规范编号（第1章 / 1.1 / 1.1.1），前置页（法律及声明、前言）保持无编号
+-- 3. 限制截图最大宽度，避免高清 UI 截图溢出 Word 页边距
 
-local LABELS = {
-  note      = "【说明】",
-  caution   = "【注意】",
-  warning   = "【警告】",
-  important = "【危险】",
-  tip       = "【提示】",
+local ADMONITIONS = {
+  note      = { label = "说明", style = "AdmonitionNote" },
+  caution   = { label = "注意", style = "AdmonitionCaution" },
+  warning   = { label = "警告", style = "AdmonitionWarning" },
+  important = { label = "危险", style = "AdmonitionDanger" },
+  tip       = { label = "提示", style = "AdmonitionNote" },
 }
 
+local FRONT_MATTER = {
+  ["法律及声明"] = true,
+  ["前言"] = true,
+  ["前言与符号约定"] = true,
+  ["符号约定"] = true,
+  ["修订历史"] = true,
+}
+
+local h1_num, h2_num, h3_num = 0, 0, 0
+local in_front_matter = false
+
+function Header(el)
+  local text = pandoc.utils.stringify(el.content)
+
+  if el.level == 1 then
+    if FRONT_MATTER[text] then
+      in_front_matter = true
+      return el
+    else
+      in_front_matter = false
+      h1_num = h1_num + 1
+      h2_num = 0
+      h3_num = 0
+      table.insert(el.content, 1, pandoc.Str("第" .. h1_num .. "章 "))
+      return el
+    end
+  end
+
+  if in_front_matter then
+    return el
+  end
+
+  if el.level == 2 then
+    h2_num = h2_num + 1
+    h3_num = 0
+    table.insert(el.content, 1, pandoc.Str(h1_num .. "." .. h2_num .. " "))
+    return el
+  elseif el.level == 3 then
+    h3_num = h3_num + 1
+    table.insert(el.content, 1, pandoc.Str(h1_num .. "." .. h2_num .. "." .. h3_num .. " "))
+    return el
+  end
+
+  return el
+end
+
 function Div(el)
-  for cls, label in pairs(LABELS) do
+  for cls, cfg in pairs(ADMONITIONS) do
     if el.classes:includes(cls) then
-      local header = pandoc.Para({ pandoc.Strong({ pandoc.Str(label) }) })
-      local blocks = { header }
+      local blocks = {
+        pandoc.Para({ pandoc.Strong({ pandoc.Str("【" .. cfg.label .. "】") }) })
+      }
       for _, b in ipairs(el.content) do
         table.insert(blocks, b)
       end
-      -- 使用 BlockQuote 或 Word 模板中的自定义样式（可在 reference.docx 中美化边框与底纹）
-      return pandoc.BlockQuote(blocks)
+      return pandoc.Div(blocks, pandoc.Attr("", { cls }, { ["custom-style"] = cfg.style }))
     end
   end
   return nil
 end
 
--- 限制图片在 Word 页面中的最大宽度，避免高清 UI 截图溢出页边距
 function Image(img)
   if not img.attributes["width"] then
     img.attributes["width"] = "15cm"

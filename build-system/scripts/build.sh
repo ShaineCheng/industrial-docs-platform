@@ -140,6 +140,9 @@ build_docx_one() {
     -o "${tmp_xml}" \
     "${book_adoc}"
 
+  # 将 AsciiDoc [discrete] 生成的 DocBook <bridgehead> 转为加粗小标题，避免在 Word 中退化为普通正文
+  python3 "${ROOT_DIR}/build-system/scripts/polish_docx.py" --preprocess-docbook "${tmp_xml}"
+
   local ref_args=()
   if [[ -f "${ROOT_DIR}/build-system/docx-theme/reference.docx" ]]; then
     ref_args=(--reference-doc="${ROOT_DIR}/build-system/docx-theme/reference.docx")
@@ -149,11 +152,14 @@ build_docx_one() {
     -f docbook \
     -t docx \
     --toc \
+    -M toc-title="目录" \
     --resource-path="${ROOT_DIR}/products/${product}/modules/ROOT:${ROOT_DIR}/products/${product}/modules/ROOT/images:${ROOT_DIR}/docs-common/modules/ROOT/images" \
     --lua-filter="${ROOT_DIR}/build-system/docx-theme/filters/admonitions.lua" \
     "${ref_args[@]}" \
     -o "${out_docx}" \
     "${tmp_xml}"
+
+  python3 "${ROOT_DIR}/build-system/scripts/polish_docx.py" "${out_docx}" "${product}"
 
   rm -f "${tmp_xml}"
   echo "✔ DOCX 构建完成：${out_docx}"
