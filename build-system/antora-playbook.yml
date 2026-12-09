@@ -7,7 +7,7 @@ content:
   sources:
     # 本地开发与 Monorepo 模式：直接从当前 Git 仓库的 HEAD 读取各产品线
     # 生产环境多仓模式下，可将各产品线拆为独立 Git URL 与发布分支/Tag（如 ['main', 'v1.*']）
-    - url: ..
+    - url: ./..
       branches: HEAD
       start_paths:
         - docs-common
@@ -33,5 +33,5 @@ asciidoc:
     important-caption: 危险
 
 output:
-  dir: ../dist/web
+  dir: ./../dist/web
   clean: true

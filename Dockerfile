@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ruby-full \
       build-essential \
       pandoc \
+      librsvg2-bin \
       python3 \
       fonts-noto-cjk \
       ca-certificates \

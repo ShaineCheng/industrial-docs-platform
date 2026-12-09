@@ -2,6 +2,6 @@
 
 本章直接复用全公司公共资产库中的标定模块，由于 `{system-code}` 为平面机型（未启用 `feat-rtcp` 属性），文档构建时会自动隐藏五轴偏摆相关参数并切换说明文字。
 
-include::{common-partials}modules/calibration.adoc[tag=cap-calibration]
+include::{common-partials}modules/calibration.adoc[tag=cap-calibration,leveloffset=-1]
 
-include::{common-partials}modules/calibration.adoc[tag=follower-params]
+include::{common-partials}modules/calibration.adoc[tag=follower-params,leveloffset=-1]

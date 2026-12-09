@@ -2,5 +2,5 @@
   <polygon points="32,4 60,54 4,54" fill="#FDE047" stroke="#111827" stroke-width="4" stroke-linejoin="round"/>
   <rect x="29" y="21" width="6" height="17" rx="2" fill="#111827"/>
   <circle cx="32" cy="45" r="3.5" fill="#111827"/>
-  <text x="32" y="73" text-anchor="middle" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="bold" fill="#111827">注意</text>
+  <text x="32" y="73" text-anchor="middle" font-family="CJK, Noto Sans CJK SC, PingFang SC, sans-serif" font-size="16" font-weight="bold" fill="#111827">注意</text>
 </svg>

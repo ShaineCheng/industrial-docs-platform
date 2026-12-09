@@ -5,7 +5,7 @@
     </marker>
   </defs>
   <rect width="760" height="220" rx="8" fill="#F8FAFC"/>
-  <g font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" text-anchor="middle" fill="#0F172A">
+  <g font-family="CJK, Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" text-anchor="middle" fill="#0F172A">
     <rect x="24" y="40" width="124" height="58" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
     <text x="86" y="74">1. 导入图纸</text>
 

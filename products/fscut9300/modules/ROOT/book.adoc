@@ -2,13 +2,14 @@
 // 属性可通过命令行 -a 覆盖（例如 OEM 换皮或发版时覆盖版本号）
 = {book-title}
 :doctype: book
+:notitle:
 :encoding: utf-8
 :lang: zh-CN
 :toc: macro
 :toclevels: 3
 :sectnums:
 :sectnumlevels: 3
-:chapter-signifier: 第
+:chapter-signifier!:
 :appendix-caption: 附录
 :figure-caption: 图
 :table-caption: 表

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export LANG="${LANG:-en_US.UTF-8}"
+export LC_ALL="${LC_ALL:-en_US.UTF-8}"
 
 # 多产品线 AsciiDoc 三端构建脚本（Web / PDF / DOCX）
 # 用法：
@@ -40,13 +42,27 @@ build_web() {
   echo "✔ Web 构建完成：${DIST_DIR}/web/index.html"
 }
 
-detect_fonts_dir() {
-  if [[ -d "${ROOT_DIR}/build-system/fonts" ]] && ls "${ROOT_DIR}/build-system/fonts"/*.ttf >/dev/null 2>&1; then
-    echo "${ROOT_DIR}/build-system/fonts"
-  elif [[ -d "/usr/share/fonts/opentype/noto" ]]; then
-    echo "/usr/share/fonts/opentype/noto"
+detect_fonts() {
+  if [[ -f "${ROOT_DIR}/build-system/fonts/NotoSansSC-Regular.ttf" ]]; then
+    FONTS_DIR="${ROOT_DIR}/build-system/fonts"
+    CJK_NORMAL="NotoSansSC-Regular.ttf"
+    CJK_BOLD="NotoSansSC-Bold.ttf"
+  elif [[ -f "/System/Library/Fonts/STHeiti Light.ttc" ]]; then
+    FONTS_DIR="/System/Library/Fonts"
+    CJK_NORMAL="STHeiti Light.ttc"
+    CJK_BOLD="STHeiti Medium.ttc"
+  elif [[ -f "/System/Library/Fonts/Supplemental/Arial Unicode.ttf" ]]; then
+    FONTS_DIR="/System/Library/Fonts/Supplemental"
+    CJK_NORMAL="Arial Unicode.ttf"
+    CJK_BOLD="Arial Unicode.ttf"
+  elif [[ -d "/usr/share/fonts/truetype/noto" ]]; then
+    FONTS_DIR="/usr/share/fonts/truetype/noto"
+    CJK_NORMAL="NotoSansSC-Regular.ttf"
+    CJK_BOLD="NotoSansSC-Bold.ttf"
   else
-    echo "${ROOT_DIR}/build-system/fonts"
+    FONTS_DIR="${ROOT_DIR}/build-system/fonts"
+    CJK_NORMAL="NotoSansSC-Regular.ttf"
+    CJK_BOLD="NotoSansSC-Bold.ttf"
   fi
 }
 
@@ -57,7 +73,7 @@ build_pdf_one() {
   mkdir -p "${DIST_DIR}/pdf"
 
   if ! command -v asciidoctor-pdf >/dev/null 2>&1; then
-    echo "错误：未检测到 asciidoctor-pdf，请执行 gem install asciidoctor-pdf 或使用 Dockerfile 构建。" >&2
+    echo "错误：未检测到 asciidoctor-pdf，请执行 brew install asciidoctor 或使用 Dockerfile 构建。" >&2
     exit 1
   fi
 
@@ -67,13 +83,26 @@ build_pdf_one() {
     attrs+=("${flag}" "${kv}")
   done < <(python3 "${ROOT_DIR}/build-system/scripts/render_cover.py" "${product}" --print-attrs)
 
-  local fonts_dir
-  fonts_dir="$(detect_fonts_dir)"
+  detect_fonts
+
+  local runtime_theme="${ROOT_DIR}/build-system/pdf-theme/.generated/runtime-theme.yml"
+  mkdir -p "$(dirname "${runtime_theme}")"
+  cat > "${runtime_theme}" <<EOF
+extends: ../industrial-theme.yml
+font:
+  catalog:
+    merge: true
+    CJK:
+      normal: "${CJK_NORMAL}"
+      bold: "${CJK_BOLD}"
+      italic: "${CJK_NORMAL}"
+      bold_italic: "${CJK_BOLD}"
+EOF
 
   asciidoctor-pdf \
     -a scripts=cjk \
-    -a pdf-theme="${ROOT_DIR}/build-system/pdf-theme/industrial-theme.yml" \
-    -a pdf-fontsdir="${fonts_dir};GEM_FONTS_DIR" \
+    -a pdf-theme="${runtime_theme}" \
+    -a pdf-fontsdir="${FONTS_DIR};GEM_FONTS_DIR" \
     "${attrs[@]}" \
     -o "${out_pdf}" \
     "${book_adoc}"

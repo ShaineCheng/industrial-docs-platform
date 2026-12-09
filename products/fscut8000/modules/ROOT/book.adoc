@@ -1,11 +1,13 @@
 = {book-title}
 :doctype: book
+:notitle:
 :encoding: utf-8
 :lang: zh-CN
 :toc: macro
 :toclevels: 3
 :sectnums:
 :sectnumlevels: 3
+:chapter-signifier!:
 :figure-caption: 图
 :table-caption: 表
 :toc-title: 目录

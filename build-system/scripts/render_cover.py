@@ -115,7 +115,9 @@ def main() -> int:
             if k in skip:
                 continue
             print(f"-a\t{k}={v}")
-        print(f"-a\tcover-svg={cover_out}")
+        print(f"-a\tfront-cover-image=image:{cover_out}[]")
+        print(f"-a\tback-cover-image=image:{back_out}[]")
+        print("-a\t!title-page")
     else:
         print(f"Generated: {cover_out}")
         print(f"Generated: {back_out}")

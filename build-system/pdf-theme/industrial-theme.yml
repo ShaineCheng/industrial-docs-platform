@@ -5,8 +5,7 @@ extends: default
 font:
   catalog:
     merge: true
-    # 请将思源黑体 TTF（如 NotoSansSC-Regular.ttf / Bold.ttf）放入 build-system/fonts/
-    # 若在 Docker 镜像或 macOS 中构建，build.sh 会自动传入对应字体目录
+    # 默认使用思源黑体 TTF（若本机使用 macOS 系统字体，build.sh 会自动生成运行时覆写主题）
     CJK:
       normal: NotoSansSC-Regular.ttf
       bold: NotoSansSC-Bold.ttf
@@ -29,21 +28,17 @@ base:
   line-height-length: 15
   align: left
 
-# 封面页：使用 render_cover.py 动态生成的全出血品牌 SVG，隐藏默认文字避免重叠
+svg:
+  fallback-font-family: CJK
+
+# 封面与封底通过 book.adoc / render_cover.py 注入的 front-cover-image 与 back-cover-image 全出血渲染
 title-page:
-  background-image: image:{cover-svg}[fit=fill]
+  align: left
   title:
-    font-size: 1
-    font-color: transparent
-  subtitle:
-    font-size: 1
-    font-color: transparent
-  authors:
-    font-size: 1
-    font-color: transparent
-  revision:
-    font-size: 1
-    font-color: transparent
+    font-family: CJK
+    font-size: 22
+    font-color: #0F2B5B
+    font-style: bold
 
 heading:
   font-family: CJK
