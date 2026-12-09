@@ -1,0 +1,27 @@
+= 加工控制与标定
+
+本章介绍 {product-name}（`{system-code}`）的坐标系管理、标定调试及全局控制参数。
+
+== 机械坐标系与回原点
+
+机械坐标系由机床物理结构及平台参数唯一确定。初次装机、突然掉电或伺服报警导致坐标系偏移后，必须单击工具栏【回原点】重新建立机械坐标系。
+
+ifdef::feat-rtcp[]
+三维五轴机型除 X/Y/Z 直线轴外，还包含 *B/C 摆轴*与法向跟随轴 *W 轴*：
+
+* *W 轴*：行程较短的高响应电容跟随轴，控制切割头沿零件法向运动；
+* *B/C 轴*：遵循右手螺旋定则，控制切割头空间姿态并避让工件干涉。
+endif::[]
+
+== 标定与调高器监控
+
+// 从公共资产库 docs-common 按 tag 精准复用两个片段，避免多产品线复制粘贴
+include::{common-partials}modules/calibration.adoc[tag=cap-calibration]
+
+include::{common-partials}modules/calibration.adoc[tag=follower-params]
+
+ifdef::feat-exchange-table[]
+== 双交换工作台
+
+本机型支持双交换工作台自动化联动。在平台配置工具中启用交换台后，可通过【工具】->【交换台】控制 A/B 台自动推入与安全停靠点配置。
+endif::[]

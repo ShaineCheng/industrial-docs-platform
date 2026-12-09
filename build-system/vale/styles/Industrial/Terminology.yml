@@ -1,0 +1,11 @@
+# 工业手册术语与高频错别字自动检查规则（Vale）
+extends: substitution
+message: "建议使用标准术语 '%s'，避免使用 '%s'"
+level: warning
+ignorecase: false
+swap:
+  FACUT-C: FACut-C
+  点击: 单击
+  可已: 可以
+  分为分为: 分为
+  导出为为: 导出为

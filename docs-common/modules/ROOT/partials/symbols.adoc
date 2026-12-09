@@ -1,0 +1,20 @@
+// 全产品线共享：四级安全符号约定表
+
+对于本文档中出现的符号，说明如下表所示。
+
+[cols="1,4",options="header",frame="all",grid="all"]
+|===
+| 符号 | 说明
+
+^.^| image:{common-images}icons/note.svg[说明,width=42]
+a| *说明*：表示对本产品使用的补充或解释。
+
+^.^| image:{common-images}icons/caution.svg[注意,width=42]
+a| *注意*：表示如果不按规定操作，则可能导致轻微身体伤害或设备损坏。
+
+^.^| image:{common-images}icons/warning.svg[警告,width=42]
+a| *警告*：表示如果不按规定操作，则可能导致死亡或严重身体伤害。
+
+^.^| image:{common-images}icons/danger.svg[危险,width=42]
+a| *危险*：表示如果不按规定操作，则必然导致死亡或严重身体伤害。
+|===

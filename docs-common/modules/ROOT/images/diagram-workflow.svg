@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" width="760" height="220">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+  <rect width="760" height="220" rx="8" fill="#F8FAFC"/>
+  <g font-family="Noto Sans CJK SC, PingFang SC, sans-serif" font-size="15" text-anchor="middle" fill="#0F172A">
+    <rect x="24" y="40" width="124" height="58" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+    <text x="86" y="74">1. 导入图纸</text>
+
+    <line x1="148" y1="69" x2="188" y2="69" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="192" y="40" width="136" height="58" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+    <text x="260" y="74">2. 三点定位</text>
+
+    <line x1="328" y1="69" x2="368" y2="69" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="372" y="40" width="124" height="58" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+    <text x="434" y="74">3. 设置工艺</text>
+
+    <line x1="496" y1="69" x2="536" y2="69" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="540" y="40" width="192" height="58" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+    <text x="636" y="74">4. 空走确认路径</text>
+
+    <line x1="636" y1="98" x2="636" y2="132" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="540" y="136" width="192" height="58" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+    <text x="636" y="170" font-weight="bold">5. 开始正式加工</text>
+
+    <path d="M 540 165 L 440 165" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="490" y="156" font-size="12" fill="#475569">误差较大</text>
+
+    <rect x="240" y="136" width="196" height="58" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+    <text x="338" y="170">在线编辑 / 修正定位</text>
+
+    <path d="M 240 165 L 86 165 L 86 102" fill="none" stroke="#64748B" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+  </g>
+</svg>

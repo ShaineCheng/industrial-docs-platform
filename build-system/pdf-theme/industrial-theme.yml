@@ -1,0 +1,140 @@
+# 工业软硬件产品用户手册 Asciidoctor PDF 主题（CJK 中文版）
+# 支持：全出血动态 SVG 封面、前置页罗马页码 + 正文阿拉伯页码、品牌蓝表头、跨页续表、四级警示框
+extends: default
+
+font:
+  catalog:
+    merge: true
+    # 请将思源黑体 TTF（如 NotoSansSC-Regular.ttf / Bold.ttf）放入 build-system/fonts/
+    # 若在 Docker 镜像或 macOS 中构建，build.sh 会自动传入对应字体目录
+    CJK:
+      normal: NotoSansSC-Regular.ttf
+      bold: NotoSansSC-Bold.ttf
+      italic: NotoSansSC-Regular.ttf
+      bold_italic: NotoSansSC-Bold.ttf
+  fallbacks:
+    - CJK
+
+page:
+  layout: portrait
+  size: A4
+  margin: [22mm, 18mm, 22mm, 18mm]
+  numbering:
+    start_at: body
+
+base:
+  font-family: CJK
+  font-size: 10
+  font-color: #1F2937
+  line-height-length: 15
+  align: left
+
+# 封面页：使用 render_cover.py 动态生成的全出血品牌 SVG，隐藏默认文字避免重叠
+title-page:
+  background-image: image:{cover-svg}[fit=fill]
+  title:
+    font-size: 1
+    font-color: transparent
+  subtitle:
+    font-size: 1
+    font-color: transparent
+  authors:
+    font-size: 1
+    font-color: transparent
+  revision:
+    font-size: 1
+    font-color: transparent
+
+heading:
+  font-family: CJK
+  font-color: #0F2B5B
+  font-style: bold
+  h2-font-size: 17
+  h2-border-bottom-width: 1.2
+  h2-border-bottom-color: #2563EB
+  h3-font-size: 13.5
+  h4-font-size: 11.5
+  margin-top: 14
+  margin-bottom: 6
+
+toc:
+  font-family: CJK
+  font-size: 10
+  h2-font-style: bold
+  dot-leader:
+    content: '. '
+    font-color: #94A3B8
+
+table:
+  border-color: #CBD5E1
+  border-width: 0.5
+  grid-color: #E2E8F0
+  grid-width: 0.5
+  cell-padding: [5, 7, 5, 7]
+  head:
+    background-color: #0F2B5B
+    font-color: #FFFFFF
+    font-style: bold
+  body:
+    stripe-background-color: #F8FAFC
+
+admonition:
+  border-color: #2563EB
+  border-width: 2.5
+  background-color: #F8FAFC
+  padding: [8, 12, 8, 12]
+  column-rule-color: #CBD5E1
+  label:
+    font-style: bold
+    text-transform: none
+  icon:
+    note:
+      stroke-color: #1E3A8A
+    caution:
+      stroke-color: #CA8A04
+    warning:
+      stroke-color: #EA580C
+    important:
+      stroke-color: #DC2626
+
+caption:
+  font-family: CJK
+  font-size: 9
+  font-color: #475569
+  align: center
+
+header:
+  height: 14mm
+  font-family: CJK
+  font-size: 8.5
+  font-color: #64748B
+  border-color: #E2E8F0
+  border-width: 0.5
+  recto:
+    left:
+      content: '{book-title}'
+    right:
+      content: '{chapter-title}'
+  verso:
+    left:
+      content: '{chapter-title}'
+    right:
+      content: '{book-title}'
+
+footer:
+  height: 14mm
+  font-family: CJK
+  font-size: 8.5
+  font-color: #64748B
+  border-color: #E2E8F0
+  border-width: 0.5
+  recto:
+    left:
+      content: '{company-name} | {system-code} ({doc-version})'
+    right:
+      content: '{page-number}'
+  verso:
+    left:
+      content: '{page-number}'
+    right:
+      content: '{company-name} | {system-code} ({doc-version})'

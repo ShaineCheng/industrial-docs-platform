@@ -1,0 +1,37 @@
+site:
+  title: 产品技术文档中心
+  start_page: fscut9300::index.adoc
+  robots: allow
+
+content:
+  sources:
+    # 本地开发与 Monorepo 模式：直接从当前 Git 仓库的 HEAD 读取各产品线
+    # 生产环境多仓模式下，可将各产品线拆为独立 Git URL 与发布分支/Tag（如 ['main', 'v1.*']）
+    - url: ..
+      branches: HEAD
+      start_paths:
+        - docs-common
+        - products/fscut9300
+        - products/fscut8000
+
+ui:
+  bundle:
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+
+asciidoc:
+  attributes:
+    experimental: ''
+    idprefix: ''
+    idseparator: '-'
+    page-pagination: ''
+    table-caption: 表
+    figure-caption: 图
+    note-caption: 说明
+    caution-caption: 注意
+    warning-caption: 警告
+    important-caption: 危险
+
+output:
+  dir: ../dist/web
+  clean: true

@@ -1,0 +1,41 @@
+= {book-title}
+:doctype: book
+:encoding: utf-8
+:lang: zh-CN
+:toc: macro
+:toclevels: 3
+:sectnums:
+:sectnumlevels: 3
+:figure-caption: 图
+:table-caption: 表
+:toc-title: 目录
+:note-caption: 说明
+:caution-caption: 注意
+:warning-caption: 警告
+:important-caption: 危险
+:icons: font
+:imagesdir: images
+:common-partials: ../../../../../docs-common/modules/ROOT/partials/
+:common-images: ../../../../../docs-common/modules/ROOT/images/
+
+:company-name: 示例智造科技
+:product-name: CypCutPro
+:book-title: 高功率平面激光切割控制软件用户手册
+:system-code: FSCUT8000
+:sw-version: 6.10.0.12
+:doc-version: V2.0.0
+:feat-exchange-table:
+
+[preface]
+== 法律及声明
+
+include::../../../../docs-common/modules/ROOT/partials/legal.adoc[]
+
+[preface]
+== 符号约定
+
+include::../../../../docs-common/modules/ROOT/partials/symbols.adoc[]
+
+toc::[]
+
+include::pages/01-control.adoc[leveloffset=+1]

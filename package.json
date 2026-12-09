@@ -1,0 +1,18 @@
+{
+  "name": "industrial-docs-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "多产品线工业手册 AsciiDoc 三端发布工程（Web / PDF / DOCX）",
+  "scripts": {
+    "build:web": "bash build-system/scripts/build.sh web",
+    "build:pdf": "bash build-system/scripts/build.sh pdf",
+    "build:docx": "bash build-system/scripts/build.sh docx",
+    "build:all": "bash build-system/scripts/build.sh all",
+    "preview:web": "npx serve dist/web"
+  },
+  "devDependencies": {
+    "@antora/cli": "^3.1.10",
+    "@antora/site-generator": "^3.1.10",
+    "pagefind": "^1.3.0"
+  }
+}

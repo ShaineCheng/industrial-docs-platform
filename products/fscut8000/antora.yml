@@ -1,0 +1,27 @@
+name: fscut8000
+title: 高功率平面激光切割控制软件用户手册
+version: 'V2.0.0'
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc
+asciidoc:
+  attributes:
+    company-name: 示例智造科技
+    company-full-name: 上海示例智造电子科技有限公司
+    company-website: www.example.com
+    product-name: CypCutPro
+    book-title: 高功率平面激光切割控制软件用户手册
+    system-code: FSCUT8000
+    sw-version: 6.10.0.12
+    doc-version: V2.0.0
+    # 平面机型不开启 feat-rtcp，公共模块会自动裁剪五轴段落！
+    feat-exchange-table: ''
+    common-partials: 'common:ROOT:partial$'
+    common-images: 'common:ROOT:'
+    note-caption: 说明
+    caution-caption: 注意
+    warning-caption: 警告
+    important-caption: 危险
+    figure-caption: 图
+    table-caption: 表
+    toc-title: 目录

@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# 多产品线 AsciiDoc 三端构建脚本（Web / PDF / DOCX）
+# 用法：
+#   ./build-system/scripts/build.sh web
+#   ./build-system/scripts/build.sh pdf [产品线名，省略则构建全部]
+#   ./build-system/scripts/build.sh docx [产品线名，省略则构建全部]
+#   ./build-system/scripts/build.sh all
+#
+# OEM 换皮示例：
+#   OEM_COMPANY="某设备厂" OEM_PRODUCT="LaserPro" ./build-system/scripts/build.sh pdf fscut9300
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+DIST_DIR="${ROOT_DIR}/dist"
+TARGET="${1:-all}"
+PRODUCT_FILTER="${2:-}"
+
+list_products() {
+  if [[ -n "${PRODUCT_FILTER}" ]]; then
+    echo "${PRODUCT_FILTER}"
+  else
+    for dir in "${ROOT_DIR}"/products/*/; do
+      [[ -f "${dir}/antora.yml" ]] && basename "${dir}"
+    done
+  fi
+}
+
+build_web() {
+  echo "==> [Web] 构建多产品线文档中心（Antora + Pagefind）..."
+  if [[ ! -d "${ROOT_DIR}/node_modules/@antora" ]]; then
+    echo "错误：请先在项目根目录执行 npm install 安装 Antora 与 Pagefind。" >&2
+    exit 1
+  fi
+  (cd "${ROOT_DIR}" && npx antora build-system/antora-playbook.yml)
+  if command -v npx >/dev/null 2>&1; then
+    echo "==> [Web] 生成中文离线全文索引（Pagefind）..."
+    (cd "${ROOT_DIR}" && npx pagefind --site dist/web --force-language zh)
+  fi
+  echo "✔ Web 构建完成：${DIST_DIR}/web/index.html"
+}
+
+detect_fonts_dir() {
+  if [[ -d "${ROOT_DIR}/build-system/fonts" ]] && ls "${ROOT_DIR}/build-system/fonts"/*.ttf >/dev/null 2>&1; then
+    echo "${ROOT_DIR}/build-system/fonts"
+  elif [[ -d "/usr/share/fonts/opentype/noto" ]]; then
+    echo "/usr/share/fonts/opentype/noto"
+  else
+    echo "${ROOT_DIR}/build-system/fonts"
+  fi
+}
+
+build_pdf_one() {
+  local product="$1"
+  local book_adoc="${ROOT_DIR}/products/${product}/modules/ROOT/book.adoc"
+  local out_pdf="${DIST_DIR}/pdf/${product}-manual.pdf"
+  mkdir -p "${DIST_DIR}/pdf"
+
+  if ! command -v asciidoctor-pdf >/dev/null 2>&1; then
+    echo "错误：未检测到 asciidoctor-pdf，请执行 gem install asciidoctor-pdf 或使用 Dockerfile 构建。" >&2
+    exit 1
+  fi
+
+  echo "==> [PDF] 构建产品线：${product} ..."
+  local attrs=()
+  while IFS=$'\t' read -r flag kv; do
+    attrs+=("${flag}" "${kv}")
+  done < <(python3 "${ROOT_DIR}/build-system/scripts/render_cover.py" "${product}" --print-attrs)
+
+  local fonts_dir
+  fonts_dir="$(detect_fonts_dir)"
+
+  asciidoctor-pdf \
+    -a scripts=cjk \
+    -a pdf-theme="${ROOT_DIR}/build-system/pdf-theme/industrial-theme.yml" \
+    -a pdf-fontsdir="${fonts_dir};GEM_FONTS_DIR" \
+    "${attrs[@]}" \
+    -o "${out_pdf}" \
+    "${book_adoc}"
+
+  echo "✔ PDF 构建完成：${out_pdf}"
+}
+
+build_docx_one() {
+  local product="$1"
+  local book_adoc="${ROOT_DIR}/products/${product}/modules/ROOT/book.adoc"
+  local tmp_xml="${DIST_DIR}/docx/.tmp-${product}.xml"
+  local out_docx="${DIST_DIR}/docx/${product}-manual.docx"
+  mkdir -p "${DIST_DIR}/docx"
+
+  for cmd in asciidoctor pandoc; do
+    if ! command -v "${cmd}" >/dev/null 2>&1; then
+      echo "错误：未检测到 ${cmd}，请安装后重试（或使用 Dockerfile 构建）。" >&2
+      exit 1
+    fi
+  done
+
+  echo "==> [DOCX] 构建产品线：${product} ..."
+  local attrs=()
+  while IFS=$'\t' read -r flag kv; do
+    attrs+=("${flag}" "${kv}")
+  done < <(python3 "${ROOT_DIR}/build-system/scripts/render_cover.py" "${product}" --print-attrs)
+
+  asciidoctor \
+    -b docbook5 \
+    "${attrs[@]}" \
+    -o "${tmp_xml}" \
+    "${book_adoc}"
+
+  local ref_args=()
+  if [[ -f "${ROOT_DIR}/build-system/docx-theme/reference.docx" ]]; then
+    ref_args=(--reference-doc="${ROOT_DIR}/build-system/docx-theme/reference.docx")
+  fi
+
+  pandoc \
+    -f docbook \
+    -t docx \
+    --toc \
+    --resource-path="${ROOT_DIR}/products/${product}/modules/ROOT:${ROOT_DIR}/products/${product}/modules/ROOT/images:${ROOT_DIR}/docs-common/modules/ROOT/images" \
+    --lua-filter="${ROOT_DIR}/build-system/docx-theme/filters/admonitions.lua" \
+    "${ref_args[@]}" \
+    -o "${out_docx}" \
+    "${tmp_xml}"
+
+  rm -f "${tmp_xml}"
+  echo "✔ DOCX 构建完成：${out_docx}"
+}
+
+case "${TARGET}" in
+  web)
+    build_web
+    ;;
+  pdf)
+    for p in $(list_products); do build_pdf_one "${p}"; done
+    ;;
+  docx)
+    for p in $(list_products); do build_docx_one "${p}"; done
+    ;;
+  all)
+    build_web
+    for p in $(list_products); do
+      build_pdf_one "${p}"
+      build_docx_one "${p}"
+    done
+    ;;
+  *)
+    echo "用法: $0 {web|pdf|docx|all} [product_name]" >&2
+    exit 1
+    ;;
+esac

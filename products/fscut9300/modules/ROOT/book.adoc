@@ -1,0 +1,55 @@
+// 单本手册主控入口（供 Asciidoctor PDF 与 Pandoc DOCX 整书编译）
+// 属性可通过命令行 -a 覆盖（例如 OEM 换皮或发版时覆盖版本号）
+= {book-title}
+:doctype: book
+:encoding: utf-8
+:lang: zh-CN
+:toc: macro
+:toclevels: 3
+:sectnums:
+:sectnumlevels: 3
+:chapter-signifier: 第
+:appendix-caption: 附录
+:figure-caption: 图
+:table-caption: 表
+:toc-title: 目录
+:note-caption: 说明
+:caution-caption: 注意
+:warning-caption: 警告
+:important-caption: 危险
+:icons: font
+:imagesdir: images
+// 独立编译时指向公共资产库相对路径（与 Antora Web 共用同一批章节源码）
+:common-partials: ../../../../../docs-common/modules/ROOT/partials/
+:common-images: ../../../../../docs-common/modules/ROOT/images/
+
+// 默认产品属性（构建脚本会自动从 antora.yml 注入覆盖）
+:company-name: 示例智造科技
+:product-name: FACut-C
+:book-title: FACut 三维五轴版激光切割控制软件用户手册
+:system-code: FSCUT9300
+:sw-version: 10.2601.2.0
+:doc-version: V1.1.0
+:feat-rtcp:
+:feat-exchange-table:
+
+[preface]
+== 法律及声明
+
+include::../../../../docs-common/modules/ROOT/partials/legal.adoc[]
+
+[preface]
+== 前言与符号约定
+
+本文档适用于 {product-name}（系统代号：`{system-code}`，软件版本：`{sw-version}`，文档版本：`{doc-version}`）。
+
+=== 符号约定
+
+include::../../../../docs-common/modules/ROOT/partials/symbols.adoc[]
+
+toc::[]
+
+// 按章节顺序引入正文（leveloffset=+1 将各页一级标题映射为 book 章节）
+include::pages/01-quickstart.adoc[leveloffset=+1]
+
+include::pages/02-control.adoc[leveloffset=+1]

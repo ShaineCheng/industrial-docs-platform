@@ -1,0 +1,30 @@
+name: fscut9300
+title: FACut 三维五轴版用户手册
+version: 'V1.1.0'
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc
+asciidoc:
+  attributes:
+    company-name: 示例智造科技
+    company-full-name: 上海示例智造电子科技有限公司
+    company-website: www.example.com
+    product-name: FACut-C
+    book-title: FACut 三维五轴版激光切割控制软件用户手册
+    system-code: FSCUT9300
+    sw-version: 10.2601.2.0
+    doc-version: V1.1.0
+    # 产品特性开关（驱动公共模块条件编译）
+    feat-rtcp: ''
+    feat-exchange-table: ''
+    # 跨端路径抽象（Antora Web 环境自动映射至 common 组件）
+    common-partials: 'common:ROOT:partial$'
+    common-images: 'common:ROOT:'
+    # 中文标号与提示词
+    note-caption: 说明
+    caution-caption: 注意
+    warning-caption: 警告
+    important-caption: 危险
+    figure-caption: 图
+    table-caption: 表
+    toc-title: 目录
