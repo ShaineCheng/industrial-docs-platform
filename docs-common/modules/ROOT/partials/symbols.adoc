@@ -6,15 +6,15 @@
 |===
 | 符号 | 说明
 
-^.^| image:{common-images}icons/note.svg[说明,width=30]
+^.^| image:{common-images}icons/note.png[说明,width=30]
 a| *说明*：表示对本产品使用的补充或解释。
 
-^.^| image:{common-images}icons/caution.svg[注意,width=30]
+^.^| image:{common-images}icons/caution.png[注意,width=30]
 a| *注意*：表示如果不按规定操作，则可能导致轻微身体伤害或设备损坏。
 
-^.^| image:{common-images}icons/warning.svg[警告,width=30]
+^.^| image:{common-images}icons/warning.png[警告,width=30]
 a| *警告*：表示如果不按规定操作，则可能导致死亡或严重身体伤害。
 
-^.^| image:{common-images}icons/danger.svg[危险,width=30]
+^.^| image:{common-images}icons/danger.png[危险,width=30]
 a| *危险*：表示如果不按规定操作，则必然导致死亡或严重身体伤害。
 |===

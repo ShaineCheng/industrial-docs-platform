@@ -1,14 +1,14 @@
 -- Pandoc Lua Filter（DOCX 专用）
--- 1. 将 DocBook 四级警示块映射为带独立 Word custom-style 的区块（说明/注意/警告/危险）
--- 2. 自动为正文章节添加工业手册规范编号（第1章 / 1.1 / 1.1.1），前置页（法律及声明、前言）保持无编号
--- 3. 限制截图最大宽度，避免高清 UI 截图溢出 Word 页边距
+-- 1. 将 DocBook 四级警示块对齐原版 BOCHU 样式：红色粗体「说明：/注意：/警告：/危险：」与正文同行，外包上下细线无底纹样式
+-- 2. 自动为正文章节添加规范编号（第1章 / 1.1 / 1.1.1），前置页（法律及声明、前言）保持无编号
+-- 3. 限制符号图标宽度为 1.0cm、普通截图最大宽度为 14cm
 
 local ADMONITIONS = {
   note      = { label = "说明", style = "AdmonitionNote" },
   caution   = { label = "注意", style = "AdmonitionCaution" },
   warning   = { label = "警告", style = "AdmonitionWarning" },
   important = { label = "危险", style = "AdmonitionDanger" },
-  tip       = { label = "提示", style = "AdmonitionNote" },
+  tip       = { label = "说明", style = "AdmonitionNote" },
 }
 
 local FRONT_MATTER = {
@@ -60,11 +60,41 @@ end
 function Div(el)
   for cls, cfg in pairs(ADMONITIONS) do
     if el.classes:includes(cls) then
-      local blocks = {
-        pandoc.Para({ pandoc.Strong({ pandoc.Str("【" .. cfg.label .. "】") }) })
-      }
-      for _, b in ipairs(el.content) do
-        table.insert(blocks, b)
+      local label_span = pandoc.Span(
+        { pandoc.Strong({ pandoc.Str(cfg.label .. "：") }) },
+        pandoc.Attr("", { "admonition-label" }, { ["custom-style"] = "AdmonitionLabel" })
+      )
+      -- 递归将红色标签“说明：/注意：/警告：/危险：”插入到警示块内第一个正文段落的开头（与正文同行）
+      local inserted = false
+      local function prepend_to_first_para(blocks)
+        local out = {}
+        for _, b in ipairs(blocks) do
+          if not inserted and (b.t == "Para" or b.t == "Plain") then
+            local inlines = { label_span }
+            for _, inl in ipairs(b.content) do
+              table.insert(inlines, inl)
+            end
+            table.insert(out, pandoc.Para(inlines))
+            inserted = true
+          elseif not inserted and b.t == "Div" then
+            if b.classes:includes("title") then
+              -- 跳过 DocBook 自动生成的重复标题 div
+            else
+              local inner = prepend_to_first_para(b.content)
+              for _, ib in ipairs(inner) do
+                table.insert(out, ib)
+              end
+            end
+          else
+            table.insert(out, b)
+          end
+        end
+        return out
+      end
+
+      local blocks = prepend_to_first_para(el.content)
+      if not inserted then
+        table.insert(blocks, 1, pandoc.Para({ label_span }))
       end
       return pandoc.Div(blocks, pandoc.Attr("", { cls }, { ["custom-style"] = cfg.style }))
     end
@@ -75,7 +105,6 @@ end
 function Image(img)
   local src = img.src or ""
   if src:match("icons/") then
-    -- 符号约定表中的警示图标固定为 10mm 宽（与原版手册 9.9mm × 13.1mm 一致）
     img.attributes["width"] = "1.0cm"
     img.attributes["height"] = nil
   elseif not img.attributes["width"] then

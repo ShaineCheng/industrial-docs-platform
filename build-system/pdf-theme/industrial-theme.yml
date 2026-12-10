@@ -1,11 +1,9 @@
-# 工业软硬件产品用户手册 Asciidoctor PDF 主题（CJK 中文版）
-# 支持：全出血动态 SVG 封面、前置页罗马页码 + 正文阿拉伯页码、品牌蓝表头、跨页续表、四级警示框
+# 工业软硬件产品用户手册 Asciidoctor PDF 主题（严格对齐原版 BOCHU 文档规范）
 extends: default
 
 font:
   catalog:
     merge: true
-    # 默认使用思源黑体 TTF（若本机使用 macOS 系统字体，build.sh 会自动生成运行时覆写主题）
     CJK:
       normal: NotoSansSC-Regular.ttf
       bold: NotoSansSC-Bold.ttf
@@ -26,77 +24,86 @@ running-content:
 
 base:
   font-family: CJK
-  font-size: 10
-  font-color: #1F2937
-  line-height-length: 15
+  font-size: 11
+  font-color: #1C1C1C
+  line-height-length: 17
   align: left
 
 svg:
   fallback-font-family: CJK
 
-# 封面与封底通过 book.adoc / render_cover.py 注入的 front-cover-image 与 back-cover-image 全出血渲染
 title-page:
   align: left
   title:
     font-family: CJK
     font-size: 22
-    font-color: #0F2B5B
+    font-color: #1C1C1C
     font-style: bold
 
+# 各级标题颜色统一为原版深黑 #1C1C1C，无下横线
 heading:
   font-family: CJK
-  font-color: #0F2B5B
+  font-color: #1C1C1C
   font-style: bold
-  h2-font-size: 17
-  h3-font-size: 13.5
-  h4-font-size: 11.5
+  h2-font-size: 20
+  h3-font-size: 14
+  h4-font-size: 13
+  h4-font-style: normal
   margin-top: 14
   margin-bottom: 6
 
 toc:
   font-family: CJK
-  font-size: 10
+  font-size: 10.5
+  font-color: #1C1C1C
   h2-font-style: bold
   dot-leader:
     content: '. '
     font-color: #94A3B8
 
+# 表格全部无底纹，干净灰细框 + 深黑粗体表头
 table:
-  border-color: #CBD5E1
+  border-color: #BFBFBF
   border-width: 0.5
-  grid-color: #E2E8F0
+  grid-color: #BFBFBF
   grid-width: 0.5
   cell-padding: [4, 7, 4, 7]
+  font-size: 10
   head:
-    background-color: #1D2D6B
-    font-color: #FFFFFF
+    background-color: transparent
+    font-color: #1C1C1C
     font-style: bold
   body:
-    stripe-background-color: #F8FAFC
+    background-color: transparent
+    stripe-background-color: transparent
 
+# 警示块：简洁克制、无底纹、与原版一致的红色警示标签
 admonition:
-  border-color: #2563EB
-  border-width: 2.5
-  background-color: #F8FAFC
-  padding: [8, 12, 8, 12]
-  column-rule-color: #CBD5E1
+  border-color: #1C1C1C
+  border-width: [0.6, 0, 0.6, 0]
+  background-color: transparent
+  padding: [7, 8, 7, 8]
+  column-rule-width: 0
   label:
+    font-color: #FF0000
     font-style: bold
     text-transform: none
   icon:
     note:
-      stroke-color: #1E3A8A
+      stroke-color: #FF0000
     caution:
-      stroke-color: #CA8A04
+      stroke-color: #FF0000
     warning:
-      stroke-color: #EA580C
+      stroke-color: #FF0000
     important:
-      stroke-color: #DC2626
+      stroke-color: #FF0000
 
+# 图表标题不斜体，颜色深黑 #1C1C1C
 caption:
   font-family: CJK
-  font-size: 9
-  font-color: #475569
+  font-size: 10
+  font-style: normal
+  font-color: #1C1C1C
   align: center
 
 header:
