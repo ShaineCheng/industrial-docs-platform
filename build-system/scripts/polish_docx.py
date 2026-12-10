@@ -50,14 +50,15 @@ COLOR_RED = "FF0000"
 COLOR_HEADER_BG = "1D2D6B"
 COLOR_BORDER = "BFBFBF"
 
-# A4 页面尺寸（twips 与 EMU）
+# A4 页面尺寸与页边距（对齐原版 BOCHU 文档：上 20mm、下 15mm、左右 22.5mm，正文宽 9354 twips）
 A4_W = 11906
 A4_H = 16838
 A4_W_EMU = 7560000    # 210mm
 A4_H_EMU = 10692000   # 297mm
-MARGIN_TB = 1247      # ~22mm
-MARGIN_LR = 1020      # ~18mm
-CONTENT_W = A4_W - MARGIN_LR * 2  # 9866 twips
+MARGIN_TOP = 1134     # 20mm
+MARGIN_BOTTOM = 850   # 15mm
+MARGIN_LR = 1276      # 22.5mm
+CONTENT_W = A4_W - MARGIN_LR * 2  # 9354 twips
 
 for prefix, uri in [
     ("w", W_NS),
@@ -250,22 +251,67 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
     set_size(rPr_def, 22)
     set_color(rPr_def, COLOR_TEXT)
 
-    for sid in ("Normal", "BodyText", "FirstParagraph", "Compact"):
+    # Normal 作为全文档基类，保持无首行缩进（避免污染标题/表格/图注/目录/页眉页脚）
+    st_norm = styles_by_id.get("Normal")
+    if st_norm is not None:
+        pPr = ensure_child(st_norm, "pPr")
+        ensure_child(pPr, "widowControl").set(W + "val", "0")
+        sp = ensure_child(pPr, "spacing")
+        sp.set(W + "after", "100")
+        sp.set(W + "line", "400")
+        sp.set(W + "lineRule", "atLeast")
+        rPr = ensure_child(st_norm, "rPr")
+        set_fonts(rPr)
+        set_size(rPr, 22)
+        set_color(rPr, COLOR_TEXT)
+        set_italic(rPr, False)
+
+    # 正文段落（BodyText / FirstParagraph）：严格对齐原版 BOCHU 文档——首行缩进 2 字符、两端对齐、段后 0.5 行、宽松行距
+    for sid in ("BodyText", "FirstParagraph"):
         st = styles_by_id.get(sid)
         if st is None:
             continue
         pPr = ensure_child(st, "pPr")
+        ensure_child(pPr, "widowControl").set(W + "val", "0")
+        ensure_child(pPr, "jc").set(W + "val", "both")
+        ind = ensure_child(pPr, "ind")
+        ind.attrib.clear()
+        ind.set(W + "firstLine", "440")
+        ind.set(W + "firstLineChars", "200")
         sp = ensure_child(pPr, "spacing")
-        sp.set(W + "after", "100" if sid != "Compact" else "40")
-        sp.set(W + "line", "360")
-        sp.set(W + "lineRule", "auto")
+        sp.set(W + "before", "0")
+        sp.set(W + "after", "100")
+        sp.set(W + "afterLines", "50")
+        sp.set(W + "line", "400")
+        sp.set(W + "lineRule", "atLeast")
         rPr = ensure_child(st, "rPr")
         set_fonts(rPr)
         set_size(rPr, 22)
         set_color(rPr, COLOR_TEXT)
         set_italic(rPr, False)
 
-    # 各级标题颜色全部对齐原版深黑 #1C1C1C、无横线、无斜体
+    # Compact（表格单元格/紧凑列表，基于 BodyText，必须显式取消首行缩进）
+    st_compact = styles_by_id.get("Compact")
+    if st_compact is not None:
+        pPr = ensure_child(st_compact, "pPr")
+        ensure_child(pPr, "jc").set(W + "val", "left")
+        ind = ensure_child(pPr, "ind")
+        ind.attrib.clear()
+        ind.set(W + "firstLine", "0")
+        ind.set(W + "firstLineChars", "0")
+        sp = ensure_child(pPr, "spacing")
+        sp.set(W + "before", "0")
+        sp.set(W + "after", "40")
+        sp.set(W + "afterLines", "0")
+        sp.set(W + "line", "300")
+        sp.set(W + "lineRule", "auto")
+        rPr = ensure_child(st_compact, "rPr")
+        set_fonts(rPr)
+        set_size(rPr, 22)
+        set_color(rPr, COLOR_TEXT)
+        set_italic(rPr, False)
+
+    # 各级标题颜色全部对齐原版深黑 #1C1C1C、无横线、无斜体、无首行缩进
     heading_cfg = {
         "Heading1":   {"sz": 44, "bold": True,  "before": "200", "after": "180", "pageBreak": True},
         "Heading2":   {"sz": 28, "bold": True,  "before": "240", "after": "120", "pageBreak": False},
@@ -279,6 +325,11 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
         pPr = ensure_child(st, "pPr")
         ensure_child(pPr, "keepNext")
         ensure_child(pPr, "keepLines")
+        ensure_child(pPr, "jc").set(W + "val", "left")
+        ind = ensure_child(pPr, "ind")
+        ind.attrib.clear()
+        ind.set(W + "firstLine", "0")
+        ind.set(W + "firstLineChars", "0")
         if cfg["pageBreak"]:
             ensure_child(pPr, "pageBreakBefore")
         remove_child(pPr, "pBdr")
@@ -292,7 +343,7 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
         set_bold(rPr, cfg["bold"])
         set_italic(rPr, False)
 
-    # 图片段落居中 + keepNext 绑定下方图注
+    # 图片段落居中 + keepNext 绑定下方图注 + 无首行缩进
     fig_st = styles_by_id.get("CaptionedFigure")
     if fig_st is None:
         fig_st = ET.SubElement(root, W + "style", {W + "type": "paragraph", W + "styleId": "CaptionedFigure"})
@@ -302,11 +353,17 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
     ensure_child(fig_pPr, "jc").set(W + "val", "center")
     ensure_child(fig_pPr, "keepNext")
     ensure_child(fig_pPr, "keepLines")
+    fig_ind = ensure_child(fig_pPr, "ind")
+    fig_ind.attrib.clear()
+    fig_ind.set(W + "firstLine", "0")
+    fig_ind.set(W + "firstLineChars", "0")
     sp = ensure_child(fig_pPr, "spacing")
     sp.set(W + "before", "120")
     sp.set(W + "after", "40")
+    sp.set(W + "line", "240")
+    sp.set(W + "lineRule", "auto")
 
-    # 图表标题：显式关闭斜体（i=0）、深黑 #1C1C1C、居中；表注加 keepNext 绑定下方表格
+    # 图表标题：显式关闭斜体（i=0）、深黑 #1C1C1C、居中、无首行缩进；表注加 keepNext 绑定下方表格
     caption_cfg = {
         "Caption":      {"sz": 20, "bold": False, "keepNext": False},
         "ImageCaption": {"sz": 20, "bold": False, "keepNext": False},
@@ -319,6 +376,10 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
         pPr = ensure_child(st, "pPr")
         ensure_child(pPr, "jc").set(W + "val", "center")
         ensure_child(pPr, "keepLines")
+        cap_ind = ensure_child(pPr, "ind")
+        cap_ind.attrib.clear()
+        cap_ind.set(W + "firstLine", "0")
+        cap_ind.set(W + "firstLineChars", "0")
         if cfg["keepNext"]:
             ensure_child(pPr, "keepNext")
         sp = ensure_child(pPr, "spacing")
@@ -344,13 +405,17 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
             ET.SubElement(st, W + "name", {W + "val": sid.lower().replace("toc", "toc ")})
             ET.SubElement(st, W + "basedOn", {W + "val": "Normal"})
         pPr = ensure_child(st, "pPr")
+        ensure_child(pPr, "jc").set(W + "val", "left")
         sp = ensure_child(pPr, "spacing")
         sp.set(W + "before", cfg["before"])
         sp.set(W + "after", cfg["after"])
         sp.set(W + "line", "320")
         sp.set(W + "lineRule", "auto")
         ind = ensure_child(pPr, "ind")
+        ind.attrib.clear()
         ind.set(W + "left", cfg["indent"])
+        ind.set(W + "firstLine", "0")
+        ind.set(W + "firstLineChars", "0")
         tabs = ensure_child(pPr, "tabs")
         tabs.clear()
         ET.SubElement(tabs, W + "tab", {W + "val": "right", W + "leader": "dot", W + "pos": str(CONTENT_W)})
@@ -360,6 +425,16 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
         set_color(rPr, COLOR_TEXT)
         set_bold(rPr, cfg["bold"])
         set_italic(rPr, False)
+
+    # 代码块样式（取消首行缩进、左对齐）
+    sc_st = styles_by_id.get("SourceCode")
+    if sc_st is not None:
+        sc_pPr = ensure_child(sc_st, "pPr")
+        ensure_child(sc_pPr, "jc").set(W + "val", "left")
+        sc_ind = ensure_child(sc_pPr, "ind")
+        sc_ind.attrib.clear()
+        sc_ind.set(W + "firstLine", "0")
+        sc_ind.set(W + "firstLineChars", "0")
 
     # 行内代码样式
     vc_st = styles_by_id.get("VerbatimChar")
@@ -393,8 +468,12 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
         pPr = ensure_child(st, "pPr")
         ensure_child(pPr, "keepLines")
         ensure_child(pPr, "contextualSpacing")
+        ensure_child(pPr, "jc").set(W + "val", "both")
         remove_child(pPr, "shd")
-        remove_child(pPr, "ind")
+        ind = ensure_child(pPr, "ind")
+        ind.attrib.clear()
+        ind.set(W + "firstLine", "0")
+        ind.set(W + "firstLineChars", "0")
         sp = ensure_child(pPr, "spacing")
         sp.set(W + "before", "160")
         sp.set(W + "after", "160")
@@ -430,6 +509,7 @@ def make_para(
     p = w_el("p")
     pPr = ET.SubElement(p, W + "pPr")
     ET.SubElement(pPr, W + "jc", {W + "val": align})
+    ET.SubElement(pPr, W + "ind", {W + "firstLine": "0", W + "firstLineChars": "0"})
     ET.SubElement(pPr, W + "spacing", {W + "before": str(before), W + "after": str(after), W + "line": "340", W + "lineRule": "auto"})
     r = ET.SubElement(p, W + "r")
     rPr = ET.SubElement(r, W + "rPr")
@@ -461,12 +541,12 @@ def build_sect_pr(
         sectPr,
         W + "pgMar",
         {
-            W + "top": str(MARGIN_TB),
-            W + "bottom": str(MARGIN_TB),
+            W + "top": str(MARGIN_TOP),
+            W + "bottom": str(MARGIN_BOTTOM),
             W + "left": str(MARGIN_LR),
             W + "right": str(MARGIN_LR),
             W + "header": "680",
-            W + "footer": "680",
+            W + "footer": "520",
             W + "gutter": "0",
         },
     )
@@ -538,7 +618,7 @@ def build_cover_paragraphs(
     cover_sect = build_sect_pr(rids["hdr_blank"], rids["ftr_blank"])
     return [
         p_bg,
-        make_para(title, sz=44, color=COLOR_TEXT, bold=True, align="left", before=9750, after=260),
+        make_para(title, sz=44, color=COLOR_TEXT, bold=True, align="left", before=9860, after=260),
         make_para(f"系统代号：{sys_code}", sz=22, color=COLOR_TEXT, align="left", before=0, after=100),
         make_para(f"软件版本号：{sw_ver}", sz=22, color=COLOR_TEXT, align="left", before=0, after=100),
         make_para(f"文档版本：{doc_ver}", sz=22, color=COLOR_TEXT, align="left", before=0, after=0),
@@ -644,6 +724,11 @@ def style_tables(body: ET.Element) -> None:
                 for p in tc.findall(".//" + W + "p"):
                     pPr = ensure_child(p, "pPr")
                     remove_child(pPr, "shd")
+                    ind = ensure_child(pPr, "ind")
+                    ind.attrib.clear()
+                    ind.set(W + "left", "0")
+                    ind.set(W + "firstLine", "0")
+                    ind.set(W + "firstLineChars", "0")
                     sp = ensure_child(pPr, "spacing")
                     sp.set(W + "before", "20")
                     sp.set(W + "after", "20")
@@ -680,6 +765,7 @@ def build_footer_xml(website: str, *, page_align: str = "right") -> bytes:
     ftr = ET.Element(W + "ftr")
     p = w_el("p")
     pPr = ET.SubElement(p, W + "pPr")
+    ET.SubElement(pPr, W + "ind", {W + "firstLine": "0", W + "firstLineChars": "0"})
     tabs = ET.SubElement(pPr, W + "tabs")
     if page_align == "center":
         ET.SubElement(tabs, W + "tab", {W + "val": "center", W + "pos": str(CONTENT_W // 2)})
@@ -895,6 +981,79 @@ def polish_captions_and_bindings(body: ET.Element, admon_icon_rid: str) -> None:
                 set_italic(rPr, False)
 
 
+def polish_body_paragraphs(body: ET.Element) -> None:
+    """
+    精细校正正文段落与列表段落：
+    1. 普通正文（FirstParagraph / BodyText）保留 2 字符首行缩进 + 两端对齐；
+    2. 纯加粗短小标题（如“关于本文档”“关于本产品”“免责声明”）取消首行缩进并加 keepNext 绑定下方正文；
+    3. 项目符号/编号列表项对齐原版：两端对齐、无首行缩进、宽松行距与段后间距。
+    """
+    for p in body.findall(W + "p"):
+        pPr = p.find(W + "pPr")
+        ps = pPr.find(W + "pStyle") if pPr is not None else None
+        val = ps.get(W + "val") if ps is not None else None
+        has_num = pPr is not None and pPr.find(W + "numPr") is not None
+
+        # 列表项段落
+        if has_num:
+            pPr = ensure_child(p, "pPr")
+            ensure_child(pPr, "widowControl").set(W + "val", "0")
+            ensure_child(pPr, "jc").set(W + "val", "both")
+            sp = ensure_child(pPr, "spacing")
+            sp.set(W + "before", "0")
+            sp.set(W + "after", "60")
+            sp.set(W + "line", "380")
+            sp.set(W + "lineRule", "atLeast")
+            continue
+
+        # 正文段落中的纯加粗短小标题（如法律及声明中的小节标题）
+        if val in ("FirstParagraph", "BodyText"):
+            if p.find(".//" + W + "drawing") is not None:
+                continue
+            runs = [r for r in p.findall(W + "r") if "".join(t.text or "" for t in r.findall(W + "t")).strip()]
+            full_txt = "".join(t.text or "" for t in p.findall(".//" + W + "t")).strip()
+            if not full_txt or not runs:
+                continue
+            all_bold = all(
+                (r.find(f"{W}rPr/{W}b") is not None and r.find(f"{W}rPr/{W}b").get(W + "val") != "0")
+                for r in runs
+            )
+            if all_bold and len(full_txt) <= 20 and not re.search(r"[。；！？：:.;!?]$", full_txt):
+                pPr = ensure_child(p, "pPr")
+                ensure_child(pPr, "keepNext")
+                ensure_child(pPr, "jc").set(W + "val", "left")
+                ind = ensure_child(pPr, "ind")
+                ind.attrib.clear()
+                ind.set(W + "left", "0")
+                ind.set(W + "leftChars", "0")
+                ind.set(W + "firstLine", "0")
+                ind.set(W + "firstLineChars", "0")
+                sp = ensure_child(pPr, "spacing")
+                sp.set(W + "before", "160")
+                sp.set(W + "after", "60")
+                sp.set(W + "afterLines", "0")
+                sp.set(W + "line", "360")
+                sp.set(W + "lineRule", "auto")
+
+
+def update_numbering_xml(raw_bytes: bytes) -> bytes:
+    """对齐原版 BOCHU 列表缩进：一级 left=440 hanging=440（符号顶格、文字与正文首行 2 字符齐平），二级 left=880 hanging=440。"""
+    root = ET.fromstring(raw_bytes)
+    lvl_ind = {"0": ("440", "440"), "1": ("880", "440"), "2": ("1320", "440")}
+    for abs_num in root.findall(W + "abstractNum"):
+        for lvl in abs_num.findall(W + "lvl"):
+            ilvl = lvl.get(W + "ilvl", "")
+            if ilvl not in lvl_ind:
+                continue
+            left_v, hang_v = lvl_ind[ilvl]
+            pPr = ensure_child(lvl, "pPr")
+            ind = ensure_child(pPr, "ind")
+            ind.attrib.clear()
+            ind.set(W + "left", left_v)
+            ind.set(W + "hanging", hang_v)
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
 def populate_toc_sdt(body: ET.Element, toc_sdt: ET.Element) -> None:
     """
     将全书 Heading1/2/3 与书签锚点预填充进 Word TOC 域（带点状引导线、可点击跳转和 PAGEREF 域），
@@ -1061,6 +1220,7 @@ def update_document_xml(
             toc_sdt = child
 
     polish_captions_and_bindings(body, rids["img_admon_icon"])
+    polish_body_paragraphs(body)
     style_tables(body)
     if toc_sdt is not None:
         populate_toc_sdt(body, toc_sdt)
@@ -1163,6 +1323,8 @@ def polish(docx_path: Path, product: str) -> None:
     items["word/footer2.xml"] = build_footer_xml(website, page_align="right")
     items["word/footer3.xml"] = build_blank_hf_xml("ftr")
     items["word/styles.xml"] = update_styles_xml(items["word/styles.xml"])
+    if "word/numbering.xml" in items:
+        items["word/numbering.xml"] = update_numbering_xml(items["word/numbering.xml"])
     items["word/document.xml"] = update_document_xml(items["word/document.xml"], attrs, rids, product_img_dims)
     if "word/settings.xml" in items:
         items["word/settings.xml"] = update_settings_xml(items["word/settings.xml"])
