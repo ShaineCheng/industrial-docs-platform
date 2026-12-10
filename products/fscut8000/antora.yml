@@ -6,9 +6,9 @@ nav:
   - modules/ROOT/nav.adoc
 asciidoc:
   attributes:
-    company-name: 示例智造科技
-    company-full-name: 上海示例智造电子科技有限公司
-    company-website: www.example.com
+    company-name: 柏楚
+    company-full-name: 上海柏楚电子科技股份有限公司
+    company-website: www.bochu.com
     product-name: CypCutPro
     book-title: 高功率平面激光切割控制软件用户手册
     system-code: FSCUT8000

@@ -126,11 +126,15 @@ footer:
   border-width: 0.5
   recto:
     left:
-      content: '{company-name} | {system-code} ({doc-version})'
-    right:
+      content: '{company-website}'
+    center:
       content: '{page-number}'
+    right:
+      content: ''
   verso:
     left:
+      content: '{company-website}'
+    center:
       content: '{page-number}'
     right:
-      content: '{company-name} | {system-code} ({doc-version})'
+      content: ''

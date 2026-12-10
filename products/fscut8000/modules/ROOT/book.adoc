@@ -22,7 +22,8 @@
 :common-partials: ../../../../../docs-common/modules/ROOT/partials/
 :common-images: ../../../../../docs-common/modules/ROOT/images/
 
-:company-name: 示例智造科技
+:company-name: 柏楚
+:company-website: www.bochu.com
 :product-name: CypCutPro
 :book-title: 高功率平面激光切割控制软件用户手册
 :system-code: FSCUT8000

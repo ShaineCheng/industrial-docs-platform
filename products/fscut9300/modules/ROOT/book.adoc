@@ -27,7 +27,8 @@
 :common-images: ../../../../../docs-common/modules/ROOT/images/
 
 // 默认产品属性（构建脚本会自动从 antora.yml 注入覆盖）
-:company-name: 示例智造科技
+:company-name: 柏楚
+:company-website: www.bochu.com
 :product-name: FACut-C
 :book-title: FACut 三维五轴版激光切割控制软件用户手册
 :system-code: FSCUT9300
