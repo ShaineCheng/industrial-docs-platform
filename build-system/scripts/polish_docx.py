@@ -48,6 +48,7 @@ COLOR_TEXT = "1C1C1C"
 COLOR_MUTED = "64748B"
 COLOR_RED = "FF0000"
 COLOR_HEADER_BG = "1D2D6B"
+COLOR_PAGE_BADGE = "002060"
 COLOR_BORDER = "BFBFBF"
 
 # A4 页面尺寸与页边距（对齐原版 BOCHU 文档：上 20mm、下 15mm、左右 22.5mm，正文宽 9354 twips）
@@ -761,8 +762,99 @@ def build_blank_hf_xml(tag: str) -> bytes:
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def build_footer_xml(website: str, *, page_align: str = "right") -> bytes:
+def build_footer_xml(website: str, *, page_align: str = "right", shaded_page_num: bool = False) -> bytes:
     ftr = ET.Element(W + "ftr")
+
+    def styled_rPr(*, sz: int = 17, color: str = COLOR_MUTED, bold: bool = False) -> ET.Element:
+        rPr = w_el("rPr")
+        set_fonts(rPr)
+        set_size(rPr, sz)
+        set_color(rPr, color)
+        set_bold(rPr, bold)
+        set_italic(rPr, False)
+        return rPr
+
+    def append_page_field(p: ET.Element, *, sz: int, color: str, bold: bool, placeholder: str) -> None:
+        r_beg = ET.SubElement(p, W + "r")
+        r_beg.append(styled_rPr(sz=sz, color=color, bold=bold))
+        ET.SubElement(r_beg, W + "fldChar", {W + "fldCharType": "begin"})
+        r_ins = ET.SubElement(p, W + "r")
+        r_ins.append(styled_rPr(sz=sz, color=color, bold=bold))
+        instr = ET.SubElement(r_ins, W + "instrText")
+        instr.set(f"{{{XML_NS}}}space", "preserve")
+        instr.text = " PAGE "
+        r_sep = ET.SubElement(p, W + "r")
+        r_sep.append(styled_rPr(sz=sz, color=color, bold=bold))
+        ET.SubElement(r_sep, W + "fldChar", {W + "fldCharType": "separate"})
+        r_val = ET.SubElement(p, W + "r")
+        r_val.append(styled_rPr(sz=sz, color=color, bold=bold))
+        ET.SubElement(r_val, W + "t").text = placeholder
+        r_end = ET.SubElement(p, W + "r")
+        r_end.append(styled_rPr(sz=sz, color=color, bold=bold))
+        ET.SubElement(r_end, W + "fldChar", {W + "fldCharType": "end"})
+
+    # 正文页脚：对齐原版 BOCHU 文档——左侧 www.bochu.com，右侧深蓝底色(#002060)+白色页码方块（无边框两列表格实现，跨软件 100% 稳定对齐）
+    if shaded_page_num:
+        badge_w = 707  # ~12.5mm，对齐原版 448945 EMU
+        left_w = CONTENT_W - badge_w
+        tbl = w_el("tbl")
+        tblPr = ET.SubElement(tbl, W + "tblPr")
+        ET.SubElement(tblPr, W + "tblW", {W + "w": str(CONTENT_W), W + "type": "dxa"})
+        ET.SubElement(tblPr, W + "tblLayout", {W + "type": "fixed"})
+        bdr = ET.SubElement(tblPr, W + "tblBorders")
+        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            ET.SubElement(bdr, W + side, {W + "val": "none", W + "sz": "0", W + "space": "0", W + "color": "auto"})
+        mar = ET.SubElement(tblPr, W + "tblCellMar")
+        for side, val in [("top", "0"), ("bottom", "0"), ("left", "0"), ("right", "0")]:
+            ET.SubElement(mar, W + side, {W + "w": val, W + "type": "dxa"})
+
+        grid = ET.SubElement(tbl, W + "tblGrid")
+        ET.SubElement(grid, W + "gridCol", {W + "w": str(left_w)})
+        ET.SubElement(grid, W + "gridCol", {W + "w": str(badge_w)})
+
+        tr = ET.SubElement(tbl, W + "tr")
+        trPr = ET.SubElement(tr, W + "trPr")
+        ET.SubElement(trPr, W + "trHeight", {W + "val": "480", W + "hRule": "atLeast"})
+
+        # 左单元格：官网网址
+        tc_left = ET.SubElement(tr, W + "tc")
+        tcPr_l = ET.SubElement(tc_left, W + "tcPr")
+        ET.SubElement(tcPr_l, W + "tcW", {W + "w": str(left_w), W + "type": "dxa"})
+        ET.SubElement(tcPr_l, W + "vAlign", {W + "val": "center"})
+        p_l = ET.SubElement(tc_left, W + "p")
+        pPr_l = ET.SubElement(p_l, W + "pPr")
+        ET.SubElement(pPr_l, W + "jc", {W + "val": "left"})
+        ET.SubElement(pPr_l, W + "ind", {W + "firstLine": "0", W + "firstLineChars": "0"})
+        ET.SubElement(pPr_l, W + "spacing", {W + "before": "0", W + "after": "0", W + "line": "240", W + "lineRule": "auto"})
+        r_l = ET.SubElement(p_l, W + "r")
+        r_l.append(styled_rPr(sz=17, color=COLOR_MUTED))
+        t_l = ET.SubElement(r_l, W + "t")
+        t_l.set(f"{{{XML_NS}}}space", "preserve")
+        t_l.text = website
+
+        # 右单元格：原版深蓝底色 #002060 + 白色居中页码
+        tc_right = ET.SubElement(tr, W + "tc")
+        tcPr_r = ET.SubElement(tc_right, W + "tcPr")
+        ET.SubElement(tcPr_r, W + "tcW", {W + "w": str(badge_w), W + "type": "dxa"})
+        ET.SubElement(tcPr_r, W + "shd", {W + "val": "clear", W + "color": "auto", W + "fill": COLOR_PAGE_BADGE})
+        ET.SubElement(tcPr_r, W + "vAlign", {W + "val": "center"})
+        p_r = ET.SubElement(tc_right, W + "p")
+        pPr_r = ET.SubElement(p_r, W + "pPr")
+        ET.SubElement(pPr_r, W + "jc", {W + "val": "center"})
+        ET.SubElement(pPr_r, W + "ind", {W + "firstLine": "0", W + "firstLineChars": "0"})
+        ET.SubElement(pPr_r, W + "spacing", {W + "before": "0", W + "after": "0", W + "line": "240", W + "lineRule": "auto"})
+        append_page_field(p_r, sz=20, color="FFFFFF", bold=False, placeholder="1")
+
+        ftr.append(tbl)
+        # OOXML 规范要求表格后跟一个尾随段落
+        p_tail = w_el("p")
+        pPr_t = ET.SubElement(p_tail, W + "pPr")
+        ET.SubElement(pPr_t, W + "ind", {W + "firstLine": "0", W + "firstLineChars": "0"})
+        ET.SubElement(pPr_t, W + "spacing", {W + "before": "0", W + "after": "0", W + "line": "20", W + "lineRule": "exact"})
+        ftr.append(p_tail)
+        return ET.tostring(ftr, encoding="utf-8", xml_declaration=True)
+
+    # 前置页/目录页页脚：左侧 www.bochu.com，中间无底色居中罗马数字页码
     p = w_el("p")
     pPr = ET.SubElement(p, W + "pPr")
     ET.SubElement(pPr, W + "ind", {W + "firstLine": "0", W + "firstLineChars": "0"})
@@ -771,14 +863,6 @@ def build_footer_xml(website: str, *, page_align: str = "right") -> bytes:
         ET.SubElement(tabs, W + "tab", {W + "val": "center", W + "pos": str(CONTENT_W // 2)})
     else:
         ET.SubElement(tabs, W + "tab", {W + "val": "right", W + "pos": str(CONTENT_W)})
-
-    def styled_rPr() -> ET.Element:
-        rPr = w_el("rPr")
-        set_fonts(rPr)
-        set_size(rPr, 17)
-        set_color(rPr, COLOR_MUTED)
-        set_italic(rPr, False)
-        return rPr
 
     r_left = ET.SubElement(p, W + "r")
     r_left.append(styled_rPr())
@@ -789,20 +873,7 @@ def build_footer_xml(website: str, *, page_align: str = "right") -> bytes:
     r_tab = ET.SubElement(p, W + "r")
     ET.SubElement(r_tab, W + "tab")
 
-    r_beg = ET.SubElement(p, W + "r")
-    r_beg.append(styled_rPr())
-    ET.SubElement(r_beg, W + "fldChar", {W + "fldCharType": "begin"})
-    r_ins = ET.SubElement(p, W + "r")
-    instr = ET.SubElement(r_ins, W + "instrText")
-    instr.set(f"{{{XML_NS}}}space", "preserve")
-    instr.text = " PAGE "
-    r_sep = ET.SubElement(p, W + "r")
-    ET.SubElement(r_sep, W + "fldChar", {W + "fldCharType": "separate"})
-    r_val = ET.SubElement(p, W + "r")
-    r_val.append(styled_rPr())
-    ET.SubElement(r_val, W + "t").text = "I" if page_align == "center" else "1"
-    r_end = ET.SubElement(p, W + "r")
-    ET.SubElement(r_end, W + "fldChar", {W + "fldCharType": "end"})
+    append_page_field(p, sz=17, color=COLOR_MUTED, bold=False, placeholder="I" if page_align == "center" else "1")
 
     ftr.append(p)
     return ET.tostring(ftr, encoding="utf-8", xml_declaration=True)
@@ -1319,8 +1390,8 @@ def polish(docx_path: Path, product: str) -> None:
 
     items["word/header1.xml"] = build_header_xml(attrs)
     items["word/header2.xml"] = build_blank_hf_xml("hdr")
-    items["word/footer1.xml"] = build_footer_xml(website, page_align="center")
-    items["word/footer2.xml"] = build_footer_xml(website, page_align="right")
+    items["word/footer1.xml"] = build_footer_xml(website, page_align="center", shaded_page_num=False)
+    items["word/footer2.xml"] = build_footer_xml(website, page_align="right", shaded_page_num=True)
     items["word/footer3.xml"] = build_blank_hf_xml("ftr")
     items["word/styles.xml"] = update_styles_xml(items["word/styles.xml"])
     if "word/numbering.xml" in items:
