@@ -66,9 +66,9 @@ table:
   border-width: 0.5
   grid-color: #E2E8F0
   grid-width: 0.5
-  cell-padding: [5, 7, 5, 7]
+  cell-padding: [4, 7, 4, 7]
   head:
-    background-color: #0F2B5B
+    background-color: #1D2D6B
     font-color: #FFFFFF
     font-style: bold
   body:
@@ -104,8 +104,7 @@ header:
   font-family: CJK
   font-size: 8.5
   font-color: #64748B
-  border-color: #E2E8F0
-  border-width: 0.5
+  border-width: 0
   recto:
     left:
       content: '{book-title}'
@@ -122,8 +121,7 @@ footer:
   font-family: CJK
   font-size: 8.5
   font-color: #64748B
-  border-color: #E2E8F0
-  border-width: 0.5
+  border-width: 0
   recto:
     left:
       content: '{company-website}'

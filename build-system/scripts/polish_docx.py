@@ -486,12 +486,33 @@ def build_back_cover_paragraphs(rids: dict[str, str]) -> list[ET.Element]:
     return [p]
 
 
+def clamp_drawing_width(el: ET.Element, max_w_emu: int) -> None:
+    """若单元格内图片超出列宽或图标上限，按原宽高比等比缩放，防止撑爆表格。"""
+    for container in list(el.findall(".//" + WP + "inline")) + list(el.findall(".//" + WP + "anchor")):
+        ext = container.find(WP + "extent")
+        if ext is None:
+            continue
+        cx = int(ext.get("cx", "0"))
+        cy = int(ext.get("cy", "0"))
+        if cx > max_w_emu and cx > 0:
+            scale = max_w_emu / cx
+            new_cx = int(cx * scale)
+            new_cy = int(cy * scale)
+            ext.set("cx", str(new_cx))
+            ext.set("cy", str(new_cy))
+            for a_ext in container.findall(".//" + A + "xfrm/" + A + "ext"):
+                a_ext.set("cx", str(new_cx))
+                a_ext.set("cy", str(new_cy))
+
+
 def style_tables(body: ET.Element) -> None:
     for tbl in body.findall(".//" + W + "tbl"):
         tblPr = ensure_child(tbl, "tblPr")
         tblW = ensure_child(tblPr, "tblW")
         tblW.set(W + "w", str(CONTENT_W))
         tblW.set(W + "type", "dxa")
+        ensure_child(tblPr, "jc").set(W + "val", "center")
+        ensure_child(tblPr, "tblLayout").set(W + "type", "fixed")
 
         grid = tbl.find(W + "tblGrid")
         col_widths: list[int] = []
@@ -520,7 +541,7 @@ def style_tables(body: ET.Element) -> None:
 
         mar = ensure_child(tblPr, "tblCellMar")
         mar.clear()
-        for side, val in [("top", "100"), ("bottom", "100"), ("left", "140"), ("right", "140")]:
+        for side, val in [("top", "75"), ("bottom", "75"), ("left", "120"), ("right", "120")]:
             ET.SubElement(mar, W + side, {W + "w": val, W + "type": "dxa"})
 
         rows = tbl.findall(W + "tr")
@@ -534,39 +555,56 @@ def style_tables(body: ET.Element) -> None:
             tcs = tr.findall(W + "tc")
             for col_idx, tc in enumerate(tcs):
                 tcPr = ensure_child(tc, "tcPr")
-                if col_idx < len(col_widths):
-                    tcW = ensure_child(tcPr, "tcW")
-                    tcW.set(W + "w", str(col_widths[col_idx]))
-                    tcW.set(W + "type", "dxa")
+                col_w = col_widths[col_idx] if col_idx < len(col_widths) else CONTENT_W // max(len(tcs), 1)
+                tcW = ensure_child(tcPr, "tcW")
+                tcW.set(W + "w", str(col_w))
+                tcW.set(W + "type", "dxa")
                 ensure_child(tcPr, "vAlign").set(W + "val", "center")
 
+                # 单元格内段落保持紧凑行距；若含图片（如符号约定表图标），居中并限制最大宽度（窄列图标 <= 10.5mm）
                 for p in tc.findall(".//" + W + "p"):
+                    pPr = ensure_child(p, "pPr")
+                    sp = ensure_child(pPr, "spacing")
+                    sp.set(W + "before", "20")
+                    sp.set(W + "after", "20")
+                    sp.set(W + "line", "260")
+                    sp.set(W + "lineRule", "auto")
                     if p.find(".//" + W + "drawing") is not None:
-                        ensure_child(ensure_child(p, "pPr"), "jc").set(W + "val", "center")
+                        ensure_child(pPr, "jc").set(W + "val", "center")
+                        # 窄列（< 2200 twips ≈ 38mm）按原版符号图标 10.5mm(378000 EMU) 钳制；宽列按列宽 80% 钳制
+                        max_emu = 378000 if col_w <= 2200 else int(col_w * 635 * 0.8)
+                        clamp_drawing_width(p, max_emu)
 
                 if is_header:
                     shd = ensure_child(tcPr, "shd")
                     shd.set(W + "val", "clear")
                     shd.set(W + "color", "auto")
-                    shd.set(W + "fill", "0F2B5B")
+                    shd.set(W + "fill", "1D2D6B")
                     for p in tc.findall(".//" + W + "p"):
                         for r in p.findall(W + "r"):
                             rPr = ensure_child(r, "rPr")
                             set_fonts(rPr)
                             set_color(rPr, "FFFFFF")
                             set_bold(rPr, True)
-                            set_size(rPr, 20)
-                elif idx % 2 == 0:
-                    shd = ensure_child(tcPr, "shd")
-                    shd.set(W + "val", "clear")
-                    shd.set(W + "color", "auto")
-                    shd.set(W + "fill", "F8FAFC")
+                            set_size(rPr, 19)
+                else:
+                    if idx % 2 == 0:
+                        shd = ensure_child(tcPr, "shd")
+                        shd.set(W + "val", "clear")
+                        shd.set(W + "color", "auto")
+                        shd.set(W + "fill", "F8FAFC")
+                    for p in tc.findall(".//" + W + "p"):
+                        for r in p.findall(W + "r"):
+                            rPr = ensure_child(r, "rPr")
+                            set_fonts(rPr)
+                            set_size(rPr, 19)
 
 
 def build_header_xml(attrs: dict[str, str]) -> bytes:
+    """页眉干净无底边横线。"""
     title = attrs.get("book-title", "")
     hdr = ET.Element(W + "hdr")
-    hdr.append(make_para(title, sz=17, color="64748B", align="right", before=0, after=60, bottom_border=("4", "E2E8F0")))
+    hdr.append(make_para(title, sz=17, color="64748B", align="right", before=0, after=0))
     return ET.tostring(hdr, encoding="utf-8", xml_declaration=True)
 
 
@@ -578,15 +616,13 @@ def build_blank_hf_xml(tag: str) -> bytes:
 
 def build_footer_xml(website: str, *, page_align: str = "right") -> bytes:
     """
-    页脚处显示官网网址（www.bochu.com）与页码：
-    - page_align='center'：罗马数字前置页，左侧 www.bochu.com，页码居中；
-    - page_align='right' ：正文阿拉伯页，左侧 www.bochu.com，页码居右。
+    页脚干净无顶边横线，左侧显示官网网址（www.bochu.com）：
+    - page_align='center'：罗马数字前置页，页码居中；
+    - page_align='right' ：正文阿拉伯页，页码居右。
     """
     ftr = ET.Element(W + "ftr")
     p = w_el("p")
     pPr = ET.SubElement(p, W + "pPr")
-    pBdr = ET.SubElement(pPr, W + "pBdr")
-    ET.SubElement(pBdr, W + "top", {W + "val": "single", W + "sz": "4", W + "space": "6", W + "color": "E2E8F0"})
     tabs = ET.SubElement(pPr, W + "tabs")
     if page_align == "center":
         ET.SubElement(tabs, W + "tab", {W + "val": "center", W + "pos": str(CONTENT_W // 2)})

@@ -73,8 +73,13 @@ function Div(el)
 end
 
 function Image(img)
-  if not img.attributes["width"] then
-    img.attributes["width"] = "15cm"
+  local src = img.src or ""
+  if src:match("icons/") then
+    -- 符号约定表中的警示图标固定为 10mm 宽（与原版手册 9.9mm × 13.1mm 一致）
+    img.attributes["width"] = "1.0cm"
+    img.attributes["height"] = nil
+  elseif not img.attributes["width"] then
+    img.attributes["width"] = "14cm"
   end
   return img
 end
