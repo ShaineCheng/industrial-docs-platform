@@ -331,6 +331,36 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
         set_bold(rPr, cfg["bold"])
         set_italic(rPr, False)
 
+    # 目录条目样式（TOC1 / TOC2 / TOC3，字号与原 BOCHU 文档一致：1级11pt加粗，2/3级10pt常规）
+    toc_level_cfg = {
+        "TOC1": {"sz": 22, "bold": True,  "indent": "0",   "before": "80", "after": "40"},
+        "TOC2": {"sz": 20, "bold": False, "indent": "280", "before": "40", "after": "30"},
+        "TOC3": {"sz": 20, "bold": False, "indent": "560", "before": "20", "after": "20"},
+    }
+    for sid, cfg in toc_level_cfg.items():
+        st = styles_by_id.get(sid)
+        if st is None:
+            st = ET.SubElement(root, W + "style", {W + "type": "paragraph", W + "styleId": sid})
+            ET.SubElement(st, W + "name", {W + "val": sid.lower().replace("toc", "toc ")})
+            ET.SubElement(st, W + "basedOn", {W + "val": "Normal"})
+        pPr = ensure_child(st, "pPr")
+        sp = ensure_child(pPr, "spacing")
+        sp.set(W + "before", cfg["before"])
+        sp.set(W + "after", cfg["after"])
+        sp.set(W + "line", "320")
+        sp.set(W + "lineRule", "auto")
+        ind = ensure_child(pPr, "ind")
+        ind.set(W + "left", cfg["indent"])
+        tabs = ensure_child(pPr, "tabs")
+        tabs.clear()
+        ET.SubElement(tabs, W + "tab", {W + "val": "right", W + "leader": "dot", W + "pos": str(CONTENT_W)})
+        rPr = ensure_child(st, "rPr")
+        set_fonts(rPr)
+        set_size(rPr, cfg["sz"])
+        set_color(rPr, COLOR_TEXT)
+        set_bold(rPr, cfg["bold"])
+        set_italic(rPr, False)
+
     # 行内代码样式
     vc_st = styles_by_id.get("VerbatimChar")
     if vc_st is not None:
@@ -865,6 +895,147 @@ def polish_captions_and_bindings(body: ET.Element, admon_icon_rid: str) -> None:
                 set_italic(rPr, False)
 
 
+def populate_toc_sdt(body: ET.Element, toc_sdt: ET.Element) -> None:
+    """
+    将全书 Heading1/2/3 与书签锚点预填充进 Word TOC 域（带点状引导线、可点击跳转和 PAGEREF 域），
+    确保在任意查看器/Word 中直接打开即完整显示目录，同时保留原生 Word 自动更新域能力。
+    """
+    entries: list[tuple[int, str, str | None]] = []
+    children = list(body)
+    for i, ch in enumerate(children):
+        if ch.tag != W + "p":
+            continue
+        ps = ch.find(f"{W}pPr/{W}pStyle")
+        val = ps.get(W + "val") if ps is not None else None
+        if val not in ("Heading1", "Heading2", "Heading3"):
+            continue
+        txt = "".join(t.text or "" for t in ch.findall(".//" + W + "t")).strip()
+        if not txt:
+            continue
+        lvl = int(val[-1])
+        bm = None
+        if i > 0 and children[i - 1].tag == W + "bookmarkStart":
+            bm = children[i - 1].get(W + "name")
+        else:
+            b_in = ch.find(W + "bookmarkStart")
+            if b_in is not None:
+                bm = b_in.get(W + "name")
+        entries.append((lvl, txt, bm))
+
+    if not entries:
+        return
+
+    # 预估初始占位页码（前置页罗马数字 I/II，正文从 1 起；Word 打开更新域后自动替换为精确页码）
+    roman_map = ["I", "II", "III", "IV", "V", "VI"]
+    front_pg = 0
+    body_pg = 0
+    in_body = False
+    entry_pages: list[str] = []
+    for lvl, txt, _ in entries:
+        if lvl == 1 and re.match(r"^第\s*\d+\s*章", txt):
+            in_body = True
+            body_pg = 1 if body_pg == 0 else body_pg + 2
+        elif not in_body and lvl == 1:
+            front_pg += 1
+        if in_body:
+            entry_pages.append(str(body_pg))
+        else:
+            entry_pages.append(roman_map[min(max(front_pg - 1, 0), len(roman_map) - 1)])
+
+    sdt_content = ensure_child(toc_sdt, "sdtContent")
+    sdt_content.clear()
+
+    # 1. 目录大标题
+    p_hdr = w_el("p")
+    p_hdr_pr = ET.SubElement(p_hdr, W + "pPr")
+    ET.SubElement(p_hdr_pr, W + "pStyle", {W + "val": "TOCHeading"})
+    r_hdr = ET.SubElement(p_hdr, W + "r")
+    r_hdr_pr = ET.SubElement(r_hdr, W + "rPr")
+    set_fonts(r_hdr_pr)
+    set_size(r_hdr_pr, 44)
+    set_color(r_hdr_pr, COLOR_TEXT)
+    set_bold(r_hdr_pr, True)
+    set_italic(r_hdr_pr, False)
+    ET.SubElement(r_hdr, W + "t").text = "目录"
+    sdt_content.append(p_hdr)
+
+    # 2. 逐条写入目录项（首条开启 Word 原生 TOC 域，末尾独立段落闭合 TOC 域，与 Word/WPS 原生结构一致）
+    lvl_sz = {1: 22, 2: 20, 3: 20}
+    lvl_ind = {1: "0", 2: "280", 3: "560"}
+
+    for idx, ((lvl, txt, bm), pg_label) in enumerate(zip(entries, entry_pages)):
+        p = w_el("p")
+        pPr = ET.SubElement(p, W + "pPr")
+        ET.SubElement(pPr, W + "pStyle", {W + "val": f"TOC{lvl}"})
+        ET.SubElement(pPr, W + "ind", {W + "left": lvl_ind[lvl]})
+        tabs = ET.SubElement(pPr, W + "tabs")
+        ET.SubElement(tabs, W + "tab", {W + "val": "right", W + "leader": "dot", W + "pos": str(CONTENT_W)})
+
+        # 首条开启 Word 原生 TOC 域
+        if idx == 0:
+            r_b = ET.SubElement(p, W + "r")
+            ET.SubElement(r_b, W + "fldChar", {W + "fldCharType": "begin", W + "dirty": "true"})
+            r_i = ET.SubElement(p, W + "r")
+            ins = ET.SubElement(r_i, W + "instrText")
+            ins.set(f"{{{XML_NS}}}space", "preserve")
+            ins.text = ' TOC \\o "1-3" \\h \\z \\u '
+            r_s = ET.SubElement(p, W + "r")
+            ET.SubElement(r_s, W + "fldChar", {W + "fldCharType": "separate"})
+
+        container = ET.SubElement(p, W + "hyperlink", {W + "anchor": bm, W + "history": "1"}) if bm else p
+
+        def make_toc_rPr(bold: bool) -> ET.Element:
+            rPr = w_el("rPr")
+            set_fonts(rPr)
+            set_size(rPr, lvl_sz[lvl])
+            set_color(rPr, COLOR_TEXT)
+            set_bold(rPr, bold)
+            set_italic(rPr, False)
+            return rPr
+
+        # 目录标题文字
+        r_txt = ET.SubElement(container, W + "r")
+        r_txt.append(make_toc_rPr(lvl == 1))
+        t_el = ET.SubElement(r_txt, W + "t")
+        t_el.set(f"{{{XML_NS}}}space", "preserve")
+        t_el.text = txt
+
+        # 右对齐点状引导线 Tab
+        r_tab = ET.SubElement(container, W + "r")
+        r_tab.append(make_toc_rPr(False))
+        ET.SubElement(r_tab, W + "tab")
+
+        # 页码（带 PAGEREF 域，支持自动刷新）
+        if bm:
+            r_pb = ET.SubElement(container, W + "r")
+            ET.SubElement(r_pb, W + "fldChar", {W + "fldCharType": "begin"})
+            r_pi = ET.SubElement(container, W + "r")
+            pins = ET.SubElement(r_pi, W + "instrText")
+            pins.set(f"{{{XML_NS}}}space", "preserve")
+            pins.text = f" PAGEREF {bm} \\h "
+            r_ps = ET.SubElement(container, W + "r")
+            ET.SubElement(r_ps, W + "fldChar", {W + "fldCharType": "separate"})
+            r_pv = ET.SubElement(container, W + "r")
+            r_pv.append(make_toc_rPr(False))
+            ET.SubElement(r_pv, W + "t").text = pg_label
+            r_pe = ET.SubElement(container, W + "r")
+            ET.SubElement(r_pe, W + "fldChar", {W + "fldCharType": "end"})
+        else:
+            r_pv = ET.SubElement(container, W + "r")
+            r_pv.append(make_toc_rPr(False))
+            ET.SubElement(r_pv, W + "t").text = pg_label
+
+        sdt_content.append(p)
+
+    # 3. 独立末尾段落闭合外层 TOC 域（与 Word / WPS 原生生成结构一致）
+    p_end = w_el("p")
+    p_end_pr = ET.SubElement(p_end, W + "pPr")
+    ET.SubElement(p_end_pr, W + "spacing", {W + "before": "0", W + "after": "0"})
+    r_end = ET.SubElement(p_end, W + "r")
+    ET.SubElement(r_end, W + "fldChar", {W + "fldCharType": "end"})
+    sdt_content.append(p_end)
+
+
 def update_document_xml(
     raw_bytes: bytes,
     attrs: dict[str, str],
@@ -891,6 +1062,8 @@ def update_document_xml(
 
     polish_captions_and_bindings(body, rids["img_admon_icon"])
     style_tables(body)
+    if toc_sdt is not None:
+        populate_toc_sdt(body, toc_sdt)
 
     ch1_idx = None
     children = list(body)
