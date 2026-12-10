@@ -49,7 +49,7 @@ COLOR_MUTED = "64748B"
 COLOR_RED = "FF0000"
 COLOR_HEADER_BG = "1D2D6B"
 COLOR_PAGE_BADGE = "002060"
-COLOR_BORDER = "BFBFBF"
+COLOR_BORDER = "BEBEBE"
 
 # A4 页面尺寸与页边距（对齐原版 BOCHU 文档：上 20mm、下 15mm、左右 22.5mm，正文宽 9354 twips）
 A4_W = 11906
@@ -144,6 +144,35 @@ def remove_child(parent: ET.Element, tag: str) -> None:
     el = parent.find(W + tag)
     if el is not None:
         parent.remove(el)
+
+
+# 严格遵循 ECMA-376 OOXML Schema 子元素顺序（Word / WPS 对 tblPr / tcPr 顺序敏感，顺序错位会导致边框被忽略）
+_TBL_PR_ORDER = [
+    "tblStyle", "tblpPr", "tblOverlap", "bidiVisual", "tblStyleRowBandSize",
+    "tblStyleColBandSize", "tblW", "jc", "tblCellSpacing", "tblInd",
+    "tblBorders", "shd", "tblLayout", "tblCellMar", "tblLook",
+    "tblCaption", "tblDescription", "tblPrChange",
+]
+_TC_PR_ORDER = [
+    "cnfStyle", "tcW", "gridSpan", "hMerge", "vMerge", "tcBorders",
+    "shd", "noWrap", "tcMar", "textDirection", "tcFitText", "vAlign",
+    "hideMark", "headers", "cellIns", "cellDel", "cellMerge", "tcPrChange",
+]
+
+
+def _sort_children_by_order(el: ET.Element, order: list[str]) -> None:
+    rank = {W + name: idx for idx, name in enumerate(order)}
+    children = list(el)
+    children.sort(key=lambda c: rank.get(c.tag, len(order)))
+    el[:] = children
+
+
+def sort_tbl_pr(tblPr: ET.Element) -> None:
+    _sort_children_by_order(tblPr, _TBL_PR_ORDER)
+
+
+def sort_tc_pr(tcPr: ET.Element) -> None:
+    _sort_children_by_order(tcPr, _TC_PR_ORDER)
 
 
 def make_anchored_image_run(
@@ -494,6 +523,18 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
         set_color(rPr, COLOR_TEXT)
         set_italic(rPr, False)
 
+    # 清理 Pandoc 默认 Table 样式（移除首行黑色下边框覆盖，统一原版 BOCHU #BEBEBE 0.5pt 全网格细框）
+    tbl_st = styles_by_id.get("Table")
+    if tbl_st is not None:
+        for tsp in list(tbl_st.findall(W + "tblStylePr")):
+            tbl_st.remove(tsp)
+        st_tblPr = ensure_child(tbl_st, "tblPr")
+        st_bdr = ensure_child(st_tblPr, "tblBorders")
+        st_bdr.clear()
+        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            ET.SubElement(st_bdr, W + side, {W + "val": "single", W + "sz": "4", W + "space": "0", W + "color": COLOR_BORDER})
+        sort_tbl_pr(st_tblPr)
+
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
@@ -689,13 +730,16 @@ def style_tables(body: ET.Element) -> None:
 
         bdr = ensure_child(tblPr, "tblBorders")
         bdr.clear()
-        for side in ("top", "bottom", "left", "right", "insideH", "insideV"):
+        # 严格遵循 OOXML 顺序：top, left, bottom, right, insideH, insideV
+        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
             ET.SubElement(bdr, W + side, {W + "val": "single", W + "sz": "4", W + "space": "0", W + "color": COLOR_BORDER})
 
         mar = ensure_child(tblPr, "tblCellMar")
         mar.clear()
-        for side, val in [("top", "75"), ("bottom", "75"), ("left", "120"), ("right", "120")]:
+        for side, val in [("top", "75"), ("left", "120"), ("bottom", "75"), ("right", "120")]:
             ET.SubElement(mar, W + side, {W + "w": val, W + "type": "dxa"})
+
+        sort_tbl_pr(tblPr)
 
         rows = tbl.findall(W + "tr")
         for idx, tr in enumerate(rows):
@@ -708,6 +752,7 @@ def style_tables(body: ET.Element) -> None:
             tcs = tr.findall(W + "tc")
             for col_idx, tc in enumerate(tcs):
                 tcPr = ensure_child(tc, "tcPr")
+                remove_child(tcPr, "tcBorders")
                 remove_child(tcPr, "shd")
                 if is_header:
                     # 标题行使用原版柏楚深蓝底色 #1D2D6B；数据行保持全部无底纹
@@ -721,6 +766,7 @@ def style_tables(body: ET.Element) -> None:
                 tcW.set(W + "w", str(col_w))
                 tcW.set(W + "type", "dxa")
                 ensure_child(tcPr, "vAlign").set(W + "val", "center")
+                sort_tc_pr(tcPr)
 
                 for p in tc.findall(".//" + W + "p"):
                     pPr = ensure_child(p, "pPr")
@@ -800,12 +846,12 @@ def build_footer_xml(website: str, *, page_align: str = "right", shaded_page_num
         tbl = w_el("tbl")
         tblPr = ET.SubElement(tbl, W + "tblPr")
         ET.SubElement(tblPr, W + "tblW", {W + "w": str(CONTENT_W), W + "type": "dxa"})
-        ET.SubElement(tblPr, W + "tblLayout", {W + "type": "fixed"})
         bdr = ET.SubElement(tblPr, W + "tblBorders")
         for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
             ET.SubElement(bdr, W + side, {W + "val": "none", W + "sz": "0", W + "space": "0", W + "color": "auto"})
+        ET.SubElement(tblPr, W + "tblLayout", {W + "type": "fixed"})
         mar = ET.SubElement(tblPr, W + "tblCellMar")
-        for side, val in [("top", "0"), ("bottom", "0"), ("left", "0"), ("right", "0")]:
+        for side, val in [("top", "0"), ("left", "0"), ("bottom", "0"), ("right", "0")]:
             ET.SubElement(mar, W + side, {W + "w": val, W + "type": "dxa"})
 
         grid = ET.SubElement(tbl, W + "tblGrid")
