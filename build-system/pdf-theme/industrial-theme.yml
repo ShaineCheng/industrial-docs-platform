@@ -19,7 +19,10 @@ page:
   size: A4
   margin: [22mm, 18mm, 22mm, 18mm]
   numbering:
-    start_at: body
+    start_at: after-toc
+
+running-content:
+  start-at: body
 
 base:
   font-family: CJK

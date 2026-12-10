@@ -8,6 +8,8 @@
 :sectnums:
 :sectnumlevels: 3
 :chapter-signifier!:
+:pagenums:
+:page-numbering-start-at: after-toc
 :figure-caption: 图
 :table-caption: 表
 :toc-title: 目录
