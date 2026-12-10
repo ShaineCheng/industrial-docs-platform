@@ -17,7 +17,9 @@
 :caution-caption: 注意
 :warning-caption: 警告
 :important-caption: 危险
-:icons: font
+:icons: image
+:icontype: png
+:iconsdir: ../../../../docs-common/modules/ROOT/images/icons
 :imagesdir: images
 :common-partials: ../../../../../docs-common/modules/ROOT/partials/
 :common-images: ../../../../../docs-common/modules/ROOT/images/

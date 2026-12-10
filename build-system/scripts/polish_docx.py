@@ -47,6 +47,7 @@ FONT_LATIN = "Roboto"
 COLOR_TEXT = "1C1C1C"
 COLOR_MUTED = "64748B"
 COLOR_RED = "FF0000"
+COLOR_HEADER_BG = "1D2D6B"
 COLOR_BORDER = "BFBFBF"
 
 # A4 页面尺寸（twips 与 EMU）
@@ -186,6 +187,38 @@ def make_anchored_image_run(
     ET.SubElement(cNvGf, A + "graphicFrameLocks", {"noChangeAspect": "1"})
 
     graphic = ET.SubElement(anchor, A + "graphic")
+    gdata = ET.SubElement(graphic, A + "graphicData", {"uri": PIC_NS})
+    pic = ET.SubElement(gdata, PIC + "pic")
+    nvPicPr = ET.SubElement(pic, PIC + "nvPicPr")
+    ET.SubElement(nvPicPr, PIC + "cNvPr", {"id": str(doc_pr_id), "name": name})
+    ET.SubElement(nvPicPr, PIC + "cNvPicPr")
+
+    blipFill = ET.SubElement(pic, PIC + "blipFill")
+    ET.SubElement(blipFill, A + "blip", {R + "embed": rid})
+    stretch = ET.SubElement(blipFill, A + "stretch")
+    ET.SubElement(stretch, A + "fillRect")
+
+    spPr = ET.SubElement(pic, PIC + "spPr")
+    xfrm = ET.SubElement(spPr, A + "xfrm")
+    ET.SubElement(xfrm, A + "off", {"x": "0", "y": "0"})
+    ET.SubElement(xfrm, A + "ext", {"cx": str(cx), "cy": str(cy)})
+    prstGeom = ET.SubElement(spPr, A + "prstGeom", {"prst": "rect"})
+    ET.SubElement(prstGeom, A + "avLst")
+    return r
+
+
+def make_inline_image_run(rid: str, *, doc_pr_id: int, name: str, cx: int, cy: int) -> ET.Element:
+    """构建标准 OOXML 内联小图标 Run（用于说明/注意/警告/危险段首原版三角图标）。"""
+    r = w_el("r")
+    drawing = ET.SubElement(r, W + "drawing")
+    inline = ET.SubElement(drawing, WP + "inline", {"distT": "0", "distB": "0", "distL": "0", "distR": "0"})
+    ET.SubElement(inline, WP + "extent", {"cx": str(cx), "cy": str(cy)})
+    ET.SubElement(inline, WP + "effectExtent", {"l": "0", "t": "0", "r": "0", "b": "0"})
+    ET.SubElement(inline, WP + "docPr", {"id": str(doc_pr_id), "name": name})
+    cNvGf = ET.SubElement(inline, WP + "cNvGraphicFramePr")
+    ET.SubElement(cNvGf, A + "graphicFrameLocks", {"noChangeAspect": "1"})
+
+    graphic = ET.SubElement(inline, A + "graphic")
     gdata = ET.SubElement(graphic, A + "graphicData", {"uri": PIC_NS})
     pic = ET.SubElement(gdata, PIC + "pic")
     nvPicPr = ET.SubElement(pic, PIC + "nvPicPr")
@@ -564,7 +597,14 @@ def style_tables(body: ET.Element) -> None:
             tcs = tr.findall(W + "tc")
             for col_idx, tc in enumerate(tcs):
                 tcPr = ensure_child(tc, "tcPr")
-                remove_child(tcPr, "shd")  # 表格全部无底纹
+                remove_child(tcPr, "shd")
+                if is_header:
+                    # 标题行使用原版柏楚深蓝底色 #1D2D6B；数据行保持全部无底纹
+                    shd = ET.SubElement(tcPr, W + "shd")
+                    shd.set(W + "val", "clear")
+                    shd.set(W + "color", "auto")
+                    shd.set(W + "fill", COLOR_HEADER_BG)
+
                 col_w = col_widths[col_idx] if col_idx < len(col_widths) else CONTENT_W // max(len(tcs), 1)
                 tcW = ensure_child(tcPr, "tcW")
                 tcW.set(W + "w", str(col_w))
@@ -586,7 +626,7 @@ def style_tables(body: ET.Element) -> None:
                     for r in p.findall(W + "r"):
                         rPr = ensure_child(r, "rPr")
                         set_fonts(rPr)
-                        set_color(rPr, COLOR_TEXT)
+                        set_color(rPr, "FFFFFF" if is_header else COLOR_TEXT)
                         set_size(rPr, 20)
                         set_italic(rPr, False)
                         if is_header:
@@ -674,6 +714,7 @@ def add_rels_and_content_types(
         "ftr_blank": next_rid("rIdFtrBlank"),
         "img_cover_bg": next_rid("rIdCoverBg"),
         "img_back_cover": next_rid("rIdBackCover"),
+        "img_admon_icon": next_rid("rIdAdmonIcon"),
     }
     if product_img_ext:
         rids["img_cover_product"] = next_rid("rIdCoverProd")
@@ -686,6 +727,7 @@ def add_rels_and_content_types(
         (rids["ftr_blank"], "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer", "footer3.xml"),
         (rids["img_cover_bg"], "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", "media/cover_bg.jpg"),
         (rids["img_back_cover"], "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", "media/back_cover.jpg"),
+        (rids["img_admon_icon"], "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", "media/admon_icon.png"),
     ]
     if product_img_ext:
         rel_specs.append(
@@ -722,15 +764,17 @@ def add_rels_and_content_types(
     return new_rels, new_ct, rids
 
 
-def polish_captions_and_bindings(body: ET.Element) -> None:
+def polish_captions_and_bindings(body: ET.Element, admon_icon_rid: str) -> None:
     """
-    1. 为图题/表题补齐“图 N / 表 N”编号，并显式关闭所有 run 的斜体；
+    1. 按章号为图题/表题补齐“图1-1 / 表1-1”原版编号格式，并显式关闭所有 run 的斜体；
     2. 图注与上方图片段落绑定（图片段落强制 keepNext + keepLines + 居中）；
     3. 表注与下方表格绑定（表注段落强制 keepNext + keepLines + 居中）；
-    4. 确保警示块首段的“说明：/注意：/警告：/危险：”以正红 #FF0000 加粗呈现。
+    4. 警示块首段最前插入原版黄色三角小图标（4.2mm × 4.2mm）+ 正红 #FF0000 加粗“说明：/注意：/警告：/危险：”。
     """
+    current_chapter = 0
     fig_idx = 0
     tbl_idx = 0
+    icon_pr_id = 91000
     children = list(body)
     for i, el in enumerate(children):
         if el.tag != W + "p":
@@ -739,19 +783,43 @@ def polish_captions_and_bindings(body: ET.Element) -> None:
         ps = pPr.find(W + "pStyle") if pPr is not None else None
         val = ps.get(W + "val") if ps is not None else None
 
-        # 强化警示关键词正红加粗
+        # 追踪当前章号（第N章）以实现 图N-M / 表N-M 按章编号
+        if val == "Heading1":
+            txt = "".join(t.text or "" for t in el.findall(".//" + W + "t"))
+            m = re.match(r"^第\s*(\d+)\s*章", txt)
+            if m:
+                current_chapter = int(m.group(1))
+                fig_idx = 0
+                tbl_idx = 0
+
+        # 强化警示块：段首插入原版黄色三角小图标 + 正红加粗关键词
         if val in ("AdmonitionNote", "AdmonitionCaution", "AdmonitionWarning", "AdmonitionDanger"):
+            has_label = False
             for r in el.findall(W + "r"):
                 rPr = r.find(W + "rPr")
                 rs = rPr.find(W + "rStyle") if rPr is not None else None
                 if rs is not None and rs.get(W + "val") == "AdmonitionLabel":
+                    has_label = True
                     set_fonts(rPr)
                     set_color(rPr, COLOR_RED)
                     set_bold(rPr, True)
                     set_italic(rPr, False)
                     set_size(rPr, 22)
+            if has_label:
+                icon_pr_id += 1
+                # 4.2mm × 4.2mm（151200 EMU）与 11pt 正文行高和谐匹配
+                icon_run = make_inline_image_run(
+                    admon_icon_rid, doc_pr_id=icon_pr_id, name=f"AdmonIcon{icon_pr_id}", cx=151200, cy=151200
+                )
+                sp_run = w_el("r")
+                sp_t = ET.SubElement(sp_run, W + "t")
+                sp_t.set(f"{{{XML_NS}}}space", "preserve")
+                sp_t.text = " "
+                insert_at = 1 if (len(el) > 0 and el[0].tag == W + "pPr") else 0
+                el.insert(insert_at, sp_run)
+                el.insert(insert_at, icon_run)
 
-        # 图注处理 + 与前一个图片段落绑定
+        # 图注处理（图1-1 格式）+ 与前一个图片段落绑定
         if val == "ImageCaption":
             pPr = ensure_child(el, "pPr")
             ensure_child(pPr, "jc").set(W + "val", "center")
@@ -759,7 +827,8 @@ def polish_captions_and_bindings(body: ET.Element) -> None:
             t_first = el.find(".//" + W + "t")
             if t_first is not None and t_first.text and not re.match(r"^图\s*\d+", t_first.text):
                 fig_idx += 1
-                t_first.text = f"图 {fig_idx}. {t_first.text}"
+                prefix = f"图{current_chapter}-{fig_idx} " if current_chapter > 0 else f"图{fig_idx} "
+                t_first.text = prefix + t_first.text
             for r in el.findall(W + "r"):
                 rPr = ensure_child(r, "rPr")
                 set_fonts(rPr)
@@ -767,7 +836,6 @@ def polish_captions_and_bindings(body: ET.Element) -> None:
                 set_size(rPr, 20)
                 set_bold(rPr, False)
                 set_italic(rPr, False)
-            # 向上绑定最近的图片段落（防止图片与图注跨页分离）
             for back in range(i - 1, max(-1, i - 4), -1):
                 prev = children[back]
                 if prev.tag == W + "p":
@@ -777,7 +845,7 @@ def polish_captions_and_bindings(body: ET.Element) -> None:
                     ensure_child(prev_pPr, "keepLines")
                     break
 
-        # 表注处理 + 与下方表格绑定
+        # 表注处理（表1-1 格式）+ 与下方表格绑定
         elif val == "TableCaption":
             pPr = ensure_child(el, "pPr")
             ensure_child(pPr, "jc").set(W + "val", "center")
@@ -786,7 +854,8 @@ def polish_captions_and_bindings(body: ET.Element) -> None:
             t_first = el.find(".//" + W + "t")
             if t_first is not None and t_first.text and not re.match(r"^表\s*\d+", t_first.text):
                 tbl_idx += 1
-                t_first.text = f"表 {tbl_idx}. {t_first.text}"
+                prefix = f"表{current_chapter}-{tbl_idx} " if current_chapter > 0 else f"表{tbl_idx} "
+                t_first.text = prefix + t_first.text
             for r in el.findall(W + "r"):
                 rPr = ensure_child(r, "rPr")
                 set_fonts(rPr)
@@ -820,7 +889,7 @@ def update_document_xml(
                     t.text = "目录"
             toc_sdt = child
 
-    polish_captions_and_bindings(body)
+    polish_captions_and_bindings(body, rids["img_admon_icon"])
     style_tables(body)
 
     ch1_idx = None
@@ -895,6 +964,7 @@ def polish(docx_path: Path, product: str) -> None:
 
     cover_bg_path = repo_root / "build-system" / "assets" / "cover-bg.jpg"
     back_cover_path = repo_root / "build-system" / "assets" / "back-cover.jpg"
+    admon_icon_path = repo_root / "build-system" / "assets" / "icon-warn.png"
     product_img_path = find_product_cover_image(repo_root, product)
     product_img_ext = product_img_path.suffix.lstrip(".").lower() if product_img_path else None
     product_img_dims = get_image_dimensions(product_img_path) if product_img_path else None
@@ -910,6 +980,7 @@ def polish(docx_path: Path, product: str) -> None:
     items["[Content_Types].xml"] = new_ct
     items["word/media/cover_bg.jpg"] = cover_bg_path.read_bytes()
     items["word/media/back_cover.jpg"] = back_cover_path.read_bytes()
+    items["word/media/admon_icon.png"] = admon_icon_path.read_bytes()
     if product_img_path and product_img_ext:
         items[f"word/media/cover_product.{product_img_ext}"] = product_img_path.read_bytes()
 

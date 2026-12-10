@@ -20,7 +20,9 @@
 :caution-caption: 注意
 :warning-caption: 警告
 :important-caption: 危险
-:icons: font
+:icons: image
+:icontype: png
+:iconsdir: ../../../../docs-common/modules/ROOT/images/icons
 :imagesdir: images
 // 独立编译时指向公共资产库相对路径（与 Antora Web 共用同一批章节源码）
 :common-partials: ../../../../../docs-common/modules/ROOT/partials/
