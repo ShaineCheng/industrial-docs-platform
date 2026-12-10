@@ -136,12 +136,12 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
         set_size(rPr, 21)
         set_color(rPr, "1F2937")
 
-    # 各级标题样式（章标题由分节或段前分页保证新页起）
+    # 各级标题样式（干净无下横线，章标题自动段前分页）
     heading_cfg = {
-        "Heading1": {"sz": 34, "color": "0F2B5B", "before": "200", "after": "160", "pageBreak": True, "underline": True},
-        "Heading2": {"sz": 27, "color": "0F2B5B", "before": "260", "after": "120", "pageBreak": False, "underline": False},
-        "Heading3": {"sz": 23, "color": "1E3A8A", "before": "200", "after": "80", "pageBreak": False, "underline": False},
-        "TOCHeading": {"sz": 32, "color": "0F2B5B", "before": "120", "after": "180", "pageBreak": True, "underline": True},
+        "Heading1": {"sz": 34, "color": "0F2B5B", "before": "200", "after": "160", "pageBreak": True},
+        "Heading2": {"sz": 27, "color": "0F2B5B", "before": "260", "after": "120", "pageBreak": False},
+        "Heading3": {"sz": 23, "color": "1E3A8A", "before": "200", "after": "80", "pageBreak": False},
+        "TOCHeading": {"sz": 32, "color": "0F2B5B", "before": "120", "after": "180", "pageBreak": True},
     }
     for sid, cfg in heading_cfg.items():
         st = styles_by_id.get(sid)
@@ -152,16 +152,13 @@ def update_styles_xml(raw_bytes: bytes) -> bytes:
         ensure_child(pPr, "keepLines")
         if cfg["pageBreak"]:
             ensure_child(pPr, "pageBreakBefore")
+        # 显式移除标题下方可能存在的边框横线
+        old_bdr = pPr.find(W + "pBdr")
+        if old_bdr is not None:
+            pPr.remove(old_bdr)
         sp = ensure_child(pPr, "spacing")
         sp.set(W + "before", cfg["before"])
         sp.set(W + "after", cfg["after"])
-        if cfg["underline"]:
-            pBdr = ensure_child(pPr, "pBdr")
-            bot = ensure_child(pBdr, "bottom")
-            bot.set(W + "val", "single")
-            bot.set(W + "sz", "12")
-            bot.set(W + "space", "4")
-            bot.set(W + "color", "2563EB")
         rPr = ensure_child(st, "rPr")
         set_fonts(rPr)
         set_size(rPr, cfg["sz"])

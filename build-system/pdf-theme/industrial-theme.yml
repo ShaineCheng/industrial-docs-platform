@@ -48,8 +48,6 @@ heading:
   font-color: #0F2B5B
   font-style: bold
   h2-font-size: 17
-  h2-border-bottom-width: 1.2
-  h2-border-bottom-color: #2563EB
   h3-font-size: 13.5
   h4-font-size: 11.5
   margin-top: 14
